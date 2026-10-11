@@ -1,0 +1,149 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Deny-All Catch-All Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Security Helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    function hasDoctorAccess(patientId) {
+      return isSignedIn() && 
+             exists(/databases/$(database)/documents/doctors/$(request.auth.uid)) &&
+             get(/databases/$(database)/documents/consents/$(patientId)).data.doctorAccess == true;
+    }
+
+    // User Profile
+    match /users/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
+      allow create: if isOwner(userId) && 
+                       request.resource.data.uid == request.auth.uid &&
+                       request.resource.data.role in ['USER', 'DOCTOR', 'ADMIN'];
+      allow update: if isOwner(userId) && 
+                       request.resource.data.uid == request.auth.uid &&
+                       request.resource.data.role == resource.data.role; // Prevent self-elevation of role
+      allow delete: if isOwner(userId) || isAdmin();
+    }
+
+    // Consent Configuration
+    match /consents/{userId} {
+      allow read: if isOwner(userId) || hasDoctorAccess(userId) || isAdmin();
+      allow create, update: if isOwner(userId) && request.resource.data.userId == request.auth.uid;
+      allow delete: if isOwner(userId) || isAdmin();
+    }
+
+    // Health Snapshots
+    match /health_snapshots/{snapshotId} {
+      allow read: if (isSignedIn() && resource.data.userId == request.auth.uid) || 
+                     hasDoctorAccess(resource.data.userId);
+      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+      allow update: if isSignedIn() && resource.data.userId == request.auth.uid && request.resource.data.userId == request.auth.uid;
+      allow delete: if isSignedIn() && resource.data.userId == request.auth.uid;
+    }
+
+    // Wearable Measurements
+    match /wearable_measurements/{measurementId} {
+      allow read: if (isSignedIn() && resource.data.userId == request.auth.uid) || 
+                     hasDoctorAccess(resource.data.userId);
+      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+      allow update: if false; // Sensor measurements are immutable
+      allow delete: if isSignedIn() && resource.data.userId == request.auth.uid;
+    }
+
+    // Medical Records & Lab Reports
+    match /medical_records/{recordId} {
+      allow read: if (isSignedIn() && resource.data.userId == request.auth.uid) || 
+                     hasDoctorAccess(resource.data.userId);
+      allow create: if isSignedIn() && (
+        request.resource.data.userId == request.auth.uid || 
+        hasDoctorAccess(request.resource.data.userId)
+      );
+      allow update: if isSignedIn() && (
+        resource.data.userId == request.auth.uid || 
+        hasDoctorAccess(resource.data.userId)
+      );
+      allow delete: if isSignedIn() && resource.data.userId == request.auth.uid;
+    }
+
+    // Medications
+    match /medications/{medicationId} {
+      allow read: if (isSignedIn() && resource.data.userId == request.auth.uid) || 
+                     hasDoctorAccess(resource.data.userId);
+      allow create: if isSignedIn() && (
+        request.resource.data.userId == request.auth.uid || 
+        hasDoctorAccess(request.resource.data.userId)
+      );
+      allow update: if isSignedIn() && (
+        resource.data.userId == request.auth.uid || 
+        hasDoctorAccess(resource.data.userId)
+      );
+      allow delete: if isSignedIn() && resource.data.userId == request.auth.uid;
+    }
+
+    // Environmental Measurements
+    match /environmental_measurements/{envId} {
+      allow read: if (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+      allow update, delete: if isSignedIn() && resource.data.userId == request.auth.uid;
+    }
+
+    // AI Insights (Explainable Preventive Intelligence)
+    match /ai_insights/{insightId} {
+      allow read: if (isSignedIn() && resource.data.userId == request.auth.uid) || 
+                     hasDoctorAccess(resource.data.userId);
+      allow create, update: if isSignedIn() && (
+        request.resource.data.userId == request.auth.uid || isAdmin()
+      );
+      allow delete: if isSignedIn() && resource.data.userId == request.auth.uid;
+    }
+
+    // Monthly Check-ups & Doctor Notes
+    match /checkups/{checkupId} {
+      allow read: if (isSignedIn() && resource.data.userId == request.auth.uid) || 
+                     hasDoctorAccess(resource.data.userId);
+      allow create: if isSignedIn() && (
+        request.resource.data.userId == request.auth.uid || 
+        hasDoctorAccess(request.resource.data.userId)
+      );
+      allow update: if isSignedIn() && (
+        resource.data.userId == request.auth.uid || 
+        hasDoctorAccess(resource.data.userId)
+      );
+      allow delete: if isSignedIn() && resource.data.userId == request.auth.uid;
+    }
+
+    // Emergency Alerts (Requires explicit user acknowledgement)
+    match /emergency_alerts/{alertId} {
+      allow read: if (isSignedIn() && resource.data.userId == request.auth.uid) || 
+                     hasDoctorAccess(resource.data.userId) || 
+                     isAdmin();
+      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+      allow update: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow delete: if isSignedIn() && resource.data.userId == request.auth.uid;
+    }
+
+    // Security & Clinical Access Audit Logs (Append-Only)
+    match /audit_logs/{logId} {
+      allow read: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow create: if isSignedIn();
+      allow update, delete: if false; // Audit logs are strictly immutable
+    }
+  }
+}

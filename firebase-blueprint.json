@@ -1,0 +1,255 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "User profile with basic personal information and system metadata.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Unique user ID" },
+        "email": { "type": "string", "description": "Email address" },
+        "fullName": { "type": "string", "description": "Full name" },
+        "dateOfBirth": { "type": "string", "description": "Date of birth in YYYY-MM-DD" },
+        "gender": { "type": "string", "description": "Biological sex / gender" },
+        "bloodGroup": { "type": "string", "description": "Blood type" },
+        "role": { "type": "string", "enum": ["USER", "DOCTOR", "ADMIN"], "description": "Account role" },
+        "createdAt": { "type": "string", "description": "Creation timestamp" },
+        "updatedAt": { "type": "string", "description": "Update timestamp" }
+      },
+      "required": ["uid", "email", "fullName", "role", "createdAt"]
+    },
+    "Consent": {
+      "title": "Consent",
+      "description": "Granular user consent settings for data collection and AI processing.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owning user UID" },
+        "wearableData": { "type": "boolean", "description": "Consent to collect wearable telemetry" },
+        "medicalRecords": { "type": "boolean", "description": "Consent to store clinical records" },
+        "environmentalData": { "type": "boolean", "description": "Consent to acquire local environmental data" },
+        "aiProcessing": { "type": "boolean", "description": "Consent to run AI-assisted health trend analysis" },
+        "emergencyEscalation": { "type": "boolean", "description": "Consent to trigger emergency escalation prompts" },
+        "doctorAccess": { "type": "boolean", "description": "Consent for authorized doctors to view timeline" },
+        "updatedAt": { "type": "string", "description": "Last consent modification timestamp" }
+      },
+      "required": ["userId", "wearableData", "medicalRecords", "environmentalData", "aiProcessing"]
+    },
+    "HealthSnapshot": {
+      "title": "HealthSnapshot",
+      "description": "Aggregated daily health metrics and vital indicators.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owning user UID" },
+        "date": { "type": "string", "description": "Date in YYYY-MM-DD format" },
+        "restingHeartRate": { "type": "number", "description": "Resting heart rate in bpm" },
+        "bloodPressureSystolic": { "type": "number", "description": "Systolic BP in mmHg" },
+        "bloodPressureDiastolic": { "type": "number", "description": "Diastolic BP in mmHg" },
+        "bloodOxygen": { "type": "number", "description": "SpO2 percentage" },
+        "sleepHours": { "type": "number", "description": "Sleep duration in hours" },
+        "sleepQualityScore": { "type": "number", "description": "Sleep score 0-100" },
+        "steps": { "type": "number", "description": "Daily steps count" },
+        "activeMinutes": { "type": "number", "description": "Active minutes" },
+        "weightKg": { "type": "number", "description": "Weight in kilograms" },
+        "timestamp": { "type": "string", "description": "Snapshot timestamp" }
+      },
+      "required": ["userId", "date", "timestamp"]
+    },
+    "WearableMeasurement": {
+      "title": "WearableMeasurement",
+      "description": "Normalized measurement streamed from connected wearable devices.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Measurement ID" },
+        "userId": { "type": "string", "description": "Owning user UID" },
+        "metric": { "type": "string", "description": "Metric name e.g. heart_rate, steps, spo2" },
+        "value": { "type": "number", "description": "Numerical measurement" },
+        "unit": { "type": "string", "description": "Unit of measurement" },
+        "source": { "type": "string", "description": "Device brand / platform e.g. Apple Health, Garmin, Wear OS" },
+        "deviceId": { "type": "string", "description": "Identifier of the sensor hardware" },
+        "timestamp": { "type": "string", "description": "Measurement timestamp" }
+      },
+      "required": ["id", "userId", "metric", "value", "unit", "source", "timestamp"]
+    },
+    "MedicalRecord": {
+      "title": "MedicalRecord",
+      "description": "Clinical document or lab report uploaded by the user or doctor.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Unique record ID" },
+        "userId": { "type": "string", "description": "Owning user UID" },
+        "reportName": { "type": "string", "description": "Display name of document" },
+        "reportType": { "type": "string", "description": "Lab test, Imaging, Prescription, Clinic Summary" },
+        "fileType": { "type": "string", "description": "MIME type or extension e.g. pdf, png, jpg" },
+        "fileSize": { "type": "number", "description": "Size in bytes" },
+        "storagePath": { "type": "string", "description": "Private Firebase Storage path" },
+        "reportDate": { "type": "string", "description": "Date of medical test" },
+        "uploadedAt": { "type": "string", "description": "Upload timestamp" },
+        "uploadedBy": { "type": "string", "description": "Uploader UID" },
+        "version": { "type": "number", "description": "Document version number" },
+        "extractedSummary": { "type": "string", "description": "Assistive OCR summary notes" }
+      },
+      "required": ["id", "userId", "reportName", "reportType", "storagePath", "uploadedAt"]
+    },
+    "Medication": {
+      "title": "Medication",
+      "description": "Active and historical medications and prescriptions.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Unique medication ID" },
+        "userId": { "type": "string", "description": "Owning user UID" },
+        "name": { "type": "string", "description": "Medication commercial or generic name" },
+        "dosage": { "type": "string", "description": "Dosage amount e.g. 50mg" },
+        "frequency": { "type": "string", "description": "Dosage frequency e.g. Once daily after breakfast" },
+        "startDate": { "type": "string", "description": "Start date" },
+        "endDate": { "type": "string", "description": "Optional end date" },
+        "prescribedBy": { "type": "string", "description": "Prescribing physician or self-reported" },
+        "isActive": { "type": "boolean", "description": "Whether medication is active" },
+        "adherenceRate": { "type": "number", "description": "Percentage of doses taken on time" },
+        "doctorVerified": { "type": "boolean", "description": "Verified by clinical doctor" }
+      },
+      "required": ["id", "userId", "name", "dosage", "frequency", "isActive"]
+    },
+    "EnvironmentalMeasurement": {
+      "title": "EnvironmentalMeasurement",
+      "description": "Localized environmental exposure metrics impacting health.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Record ID" },
+        "userId": { "type": "string", "description": "Owning user UID" },
+        "location": { "type": "string", "description": "City or geo zone" },
+        "aqi": { "type": "number", "description": "Air Quality Index (0-500)" },
+        "pm25": { "type": "number", "description": "Particulate matter PM2.5 in ug/m3" },
+        "uvIndex": { "type": "number", "description": "UV Index (0-12)" },
+        "pollenLevel": { "type": "string", "description": "Low, Moderate, High, Extreme" },
+        "temperatureC": { "type": "number", "description": "Ambient temperature in Celsius" },
+        "humidity": { "type": "number", "description": "Relative humidity percentage" },
+        "timestamp": { "type": "string", "description": "Recorded timestamp" }
+      },
+      "required": ["id", "userId", "aqi", "pm25", "uvIndex", "timestamp"]
+    },
+    "AIInsight": {
+      "title": "AIInsight",
+      "description": "Explainable preventive health insights strictly derived from authorized data.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Insight ID" },
+        "userId": { "type": "string", "description": "Owning user UID" },
+        "title": { "type": "string", "description": "Concise observation title" },
+        "dataUsed": { "type": "string", "description": "Explicit source datasets analyzed" },
+        "timePeriod": { "type": "string", "description": "Time range analyzed e.g. Last 30 Days" },
+        "observation": { "type": "string", "description": "Data trend or pattern observed" },
+        "evidence": { "type": "string", "description": "Concrete numerical data points backing observation" },
+        "uncertainty": { "type": "string", "description": "Confidence percentage & data limitation notes" },
+        "explanation": { "type": "string", "description": "Underlying health mechanism explanation" },
+        "recommendation": { "type": "string", "description": "Actionable lifestyle or clinical consultation recommendation" },
+        "category": { "type": "string", "enum": ["CARDIOVASCULAR", "SLEEP", "RESPIRATORY", "METABOLIC", "LIFESTYLE"], "description": "Category" },
+        "severity": { "type": "string", "enum": ["LOW", "MODERATE", "ATTENTION", "HIGH"], "description": "Severity level" },
+        "timestamp": { "type": "string", "description": "Generation timestamp" }
+      },
+      "required": ["id", "userId", "title", "dataUsed", "timePeriod", "observation", "evidence", "uncertainty", "explanation", "recommendation", "timestamp"]
+    },
+    "Checkup": {
+      "title": "Checkup",
+      "description": "Monthly clinical health check-up records and doctor instructions.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Checkup ID" },
+        "userId": { "type": "string", "description": "Owning user UID" },
+        "checkupDate": { "type": "string", "description": "Date of check-up" },
+        "clinicOrDoctor": { "type": "string", "description": "Doctor name or clinic" },
+        "status": { "type": "string", "enum": ["UPCOMING", "COMPLETED", "OVERDUE"], "description": "Status" },
+        "systolicBP": { "type": "number", "description": "Measured systolic BP" },
+        "diastolicBP": { "type": "number", "description": "Measured diastolic BP" },
+        "fastingGlucose": { "type": "number", "description": "Fasting glucose in mg/dL" },
+        "cholesterolTotal": { "type": "number", "description": "Total cholesterol in mg/dL" },
+        "weightKg": { "type": "number", "description": "Weight in kg" },
+        "doctorNotes": { "type": "string", "description": "Physician clinical guidance" },
+        "doctorVerified": { "type": "boolean", "description": "Verified physician record" },
+        "completedAt": { "type": "string", "description": "Completion timestamp" }
+      },
+      "required": ["id", "userId", "checkupDate", "status"]
+    },
+    "EmergencyAlert": {
+      "title": "EmergencyAlert",
+      "description": "Potential critical vital alert with user confirmation requirements.",
+      "type": "object",
+      "properties": {
+        "alertId": { "type": "string", "description": "Unique alert ID" },
+        "userId": { "type": "string", "description": "Owning user UID" },
+        "trigger": { "type": "string", "description": "Trigger condition description" },
+        "evidence": { "type": "string", "description": "Specific vital readings that tripped threshold" },
+        "uncertainty": { "type": "string", "description": "AI uncertainty & sensor artifact caveat" },
+        "status": { "type": "string", "enum": ["ACTIVE", "CONFIRMED", "CANCELLED", "SAFE"], "description": "Alert status" },
+        "createdAt": { "type": "string", "description": "Alert generation time" },
+        "shownAt": { "type": "string", "description": "Time shown in UI" },
+        "confirmedAt": { "type": "string", "description": "User confirmation timestamp" },
+        "cancelledAt": { "type": "string", "description": "User cancellation timestamp" },
+        "actionResult": { "type": "string", "description": "Action executed" }
+      },
+      "required": ["alertId", "userId", "trigger", "evidence", "status", "createdAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable security and data access audit trail.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Log entry ID" },
+        "userId": { "type": "string", "description": "Target user ID" },
+        "actorId": { "type": "string", "description": "UID who performed the action" },
+        "actorRole": { "type": "string", "description": "USER, DOCTOR, or ADMIN" },
+        "action": { "type": "string", "description": "Action performed" },
+        "resourceType": { "type": "string", "description": "Target resource type" },
+        "resourceId": { "type": "string", "description": "Target resource ID" },
+        "timestamp": { "type": "string", "description": "Event timestamp" },
+        "ipAddress": { "type": "string", "description": "Client IP" },
+        "details": { "type": "string", "description": "Contextual details" }
+      },
+      "required": ["id", "userId", "actorId", "action", "timestamp"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "User profile data. Only readable and writable by the user or admin."
+    },
+    "/consents/{userId}": {
+      "schema": { "$ref": "#/entities/Consent" },
+      "description": "User consent settings. Managed by user; controls downstream processing."
+    },
+    "/health_snapshots/{snapshotId}": {
+      "schema": { "$ref": "#/entities/HealthSnapshot" },
+      "description": "Aggregated daily health snapshots for longitudinal tracking."
+    },
+    "/wearable_measurements/{measurementId}": {
+      "schema": { "$ref": "#/entities/WearableMeasurement" },
+      "description": "Raw and normalized measurements from paired wearable sensors."
+    },
+    "/medical_records/{recordId}": {
+      "schema": { "$ref": "#/entities/MedicalRecord" },
+      "description": "Clinical files, lab results, and diagnostic imaging records."
+    },
+    "/medications/{medicationId}": {
+      "schema": { "$ref": "#/entities/Medication" },
+      "description": "Active and past medications, dosages, and compliance logs."
+    },
+    "/environmental_measurements/{envId}": {
+      "schema": { "$ref": "#/entities/EnvironmentalMeasurement" },
+      "description": "Environmental exposure readings (AQI, PM2.5, UV, Pollen)."
+    },
+    "/ai_insights/{insightId}": {
+      "schema": { "$ref": "#/entities/AIInsight" },
+      "description": "Explainable AI-assisted preventive observations and guidance."
+    },
+    "/checkups/{checkupId}": {
+      "schema": { "$ref": "#/entities/Checkup" },
+      "description": "Scheduled and completed monthly check-up visits and findings."
+    },
+    "/emergency_alerts/{alertId}": {
+      "schema": { "$ref": "#/entities/EmergencyAlert" },
+      "description": "Emergency vital alert records requiring explicit user confirmation."
+    },
+    "/audit_logs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Immutable security and clinical access audit log."
+    }
+  }
+}

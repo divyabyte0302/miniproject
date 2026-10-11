@@ -1,0 +1,6 @@
+{
+  "name": "LifeSphere AI — Personal Health & Environmental Intelligence Platform",
+  "description": "Continuously updated personal health-environment intelligence platform integrating wearable data, medical records, lifestyle, and environmental metrics with explainable AI insights.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
