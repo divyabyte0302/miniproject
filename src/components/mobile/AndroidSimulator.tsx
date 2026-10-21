@@ -26,6 +26,7 @@ import {
   Satellite,
   Compass,
   AlertTriangle,
+  Bluetooth,
 } from 'lucide-react';
 import { storage } from '../../services/storage';
 import {
@@ -194,6 +195,40 @@ export const AndroidSimulator: React.FC<{ onTriggerEmergency: () => void }> = ({
                   <span>Safest Clean-Air Route (-68% Exposure)</span>
                   <ArrowRight className="w-3 h-3" />
                 </button>
+              </div>
+
+              {/* Connected Wearable Devices (Bluetooth LE) */}
+              <div className="bg-slate-900 p-4 rounded-3xl border border-slate-800 shadow-sm space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-400 flex items-center gap-1.5">
+                    <Bluetooth className="w-3.5 h-3.5 text-emerald-400" />
+                    Connected Wearables (BLE)
+                  </span>
+                  <span className="text-[9px] font-mono text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">
+                    5 Active Hubs
+                  </span>
+                </div>
+                <div className="grid grid-cols-3 gap-1.5 text-center text-[10px]">
+                  <div className="p-2 bg-slate-950/70 rounded-xl border border-slate-800/60">
+                    <span className="text-[8px] text-slate-400 block">Smartwatch</span>
+                    <span className="font-bold text-white text-[10px]">Pixel Watch 2</span>
+                  </div>
+                  <div className="p-2 bg-slate-950/70 rounded-xl border border-slate-800/60">
+                    <span className="text-[8px] text-slate-400 block">Smartphone</span>
+                    <span className="font-bold text-white text-[10px]">Pixel 8 Pro Hub</span>
+                  </div>
+                  <div className="p-2 bg-slate-950/70 rounded-xl border border-slate-800/60">
+                    <span className="text-[8px] text-slate-400 block">Wristband</span>
+                    <span className="font-bold text-white text-[10px]">Whoop 4.0 Strap</span>
+                  </div>
+                </div>
+                <div className="flex items-center justify-between text-[10px] text-slate-400 pt-1">
+                  <span className="flex items-center gap-1">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                    <span>Firestore Cloud Sync Active</span>
+                  </span>
+                  <span className="font-mono text-emerald-300">GATT 247 MTU</span>
+                </div>
               </div>
 
               {/* Upcoming Checkup Card */}

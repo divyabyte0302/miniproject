@@ -204,6 +204,45 @@
         "details": { "type": "string", "description": "Contextual details" }
       },
       "required": ["id", "userId", "actorId", "action", "timestamp"]
+    },
+    "WearableDevice": {
+      "title": "WearableDevice",
+      "description": "Connected Bluetooth smartwatch, smartphone or wristband device registration.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Unique device identifier" },
+        "userId": { "type": "string", "description": "Owning user UID" },
+        "name": { "type": "string", "description": "Device display name" },
+        "brand": { "type": "string", "description": "Device manufacturer or platform" },
+        "category": { "type": "string", "enum": ["smartwatch", "smartphone", "wristband"], "description": "Wearable form factor" },
+        "connectionType": { "type": "string", "enum": ["bluetooth", "health_connect", "cloud_api"], "description": "Protocol connection type" },
+        "status": { "type": "string", "enum": ["connected", "disconnected", "syncing"], "description": "Connection state" },
+        "batteryLevel": { "type": "number", "description": "Battery charge percentage" },
+        "lastSync": { "type": "string", "description": "Last telemetry synchronization timestamp" },
+        "createdAt": { "type": "string", "description": "Pairing timestamp" }
+      },
+      "required": ["id", "userId", "name", "brand", "status"]
+    },
+    "LifestyleRecord": {
+      "title": "LifestyleRecord",
+      "description": "Daily lifestyle tracking records including hydration, sleep, caffeine, activity, and mood.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Lifestyle entry ID" },
+        "userId": { "type": "string", "description": "Owning user UID" },
+        "date": { "type": "string", "description": "Date in YYYY-MM-DD" },
+        "waterGlasses": { "type": "number", "description": "Number of water glasses consumed" },
+        "targetGlasses": { "type": "number", "description": "Target water glasses" },
+        "caffeineCups": { "type": "number", "description": "Cups of coffee or caffeinated drinks" },
+        "alcoholUnits": { "type": "number", "description": "Alcohol intake in standard units" },
+        "sleepQuality": { "type": "string", "description": "Sleep quality description or score" },
+        "sleepHours": { "type": "number", "description": "Sleep duration" },
+        "stressLevel": { "type": "string", "description": "Subjective stress level rating" },
+        "mindfulMinutes": { "type": "number", "description": "Meditation or breathwork minutes" },
+        "outdoorHours": { "type": "number", "description": "Hours spent outdoors in ambient air" },
+        "updatedAt": { "type": "string", "description": "Last updated timestamp" }
+      },
+      "required": ["id", "userId", "date", "updatedAt"]
     }
   },
   "firestore": {
@@ -222,6 +261,14 @@
     "/wearable_measurements/{measurementId}": {
       "schema": { "$ref": "#/entities/WearableMeasurement" },
       "description": "Raw and normalized measurements from paired wearable sensors."
+    },
+    "/wearable_devices/{deviceId}": {
+      "schema": { "$ref": "#/entities/WearableDevice" },
+      "description": "Connected smartwatches, smartphones, and wristbands."
+    },
+    "/lifestyle_records/{recordId}": {
+      "schema": { "$ref": "#/entities/LifestyleRecord" },
+      "description": "Daily lifestyle logs (hydration, sleep, caffeine, mindfulness)."
     },
     "/medical_records/{recordId}": {
       "schema": { "$ref": "#/entities/MedicalRecord" },

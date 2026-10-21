@@ -8,13 +8,21 @@ import {
   Sparkles,
   MapPin,
   RefreshCw,
+  Flower2,
+  Compass,
+  Layers,
+  ChevronDown,
+  ChevronUp,
 } from 'lucide-react';
 import { storage } from '../../services/storage';
 import { EnvironmentalMeasurement } from '../../types';
+import { LocalAirQualityMonitor } from '../dashboard/LocalAirQualityMonitor';
+import { AllergyForecastingOverlay } from './AllergyForecastingOverlay';
 
 export const EnvironmentExposure: React.FC = () => {
   const [environment, setEnvironment] = React.useState<EnvironmentalMeasurement>(storage.getEnvironment());
   const [isUpdating, setIsUpdating] = React.useState(false);
+  const [showAllergyOverlay, setShowAllergyOverlay] = React.useState(true);
 
   React.useEffect(() => {
     return storage.subscribe(() => {
@@ -50,15 +58,46 @@ export const EnvironmentExposure: React.FC = () => {
           </p>
         </div>
 
-        <button
-          onClick={handleRefreshAtmosphere}
-          disabled={isUpdating}
-          className="px-4 py-2.5 bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold rounded-xl text-xs flex items-center justify-center gap-2 transition-all shadow-md shadow-cyan-500/20 disabled:opacity-50"
-        >
-          <RefreshCw className={`w-3.5 h-3.5 ${isUpdating ? 'animate-spin' : ''}`} />
-          <span>Refresh Atmospheric Station</span>
-        </button>
+        <div className="flex items-center gap-2">
+          {/* Toggle Allergy Forecasting Overlay Button */}
+          <button
+            onClick={() => setShowAllergyOverlay(!showAllergyOverlay)}
+            className={`px-4 py-2.5 font-bold rounded-xl text-xs flex items-center justify-center gap-2 transition-all shadow-md ${
+              showAllergyOverlay
+                ? 'bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow-emerald-500/20'
+                : 'bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700'
+            }`}
+          >
+            <Flower2 className="w-3.5 h-3.5" />
+            <span>{showAllergyOverlay ? 'Allergy Forecast Overlay' : 'Show Allergy Forecast'}</span>
+            {showAllergyOverlay ? (
+              <ChevronUp className="w-3.5 h-3.5" />
+            ) : (
+              <ChevronDown className="w-3.5 h-3.5" />
+            )}
+          </button>
+
+          <button
+            onClick={handleRefreshAtmosphere}
+            disabled={isUpdating}
+            className="px-4 py-2.5 bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold rounded-xl text-xs flex items-center justify-center gap-2 transition-all shadow-md shadow-cyan-500/20 disabled:opacity-50"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${isUpdating ? 'animate-spin' : ''}`} />
+            <span>Refresh Station</span>
+          </button>
+        </div>
       </div>
+
+      {/* Allergy Forecasting Overlay (Calculates and Visualizes Local Pollen & Allergen Risk Zones) */}
+      {showAllergyOverlay && (
+        <AllergyForecastingOverlay
+          onCloseOverlay={() => setShowAllergyOverlay(false)}
+          className="shadow-2xl"
+        />
+      )}
+
+      {/* Local Air Quality Monitor with Geolocation & Alert Triggers */}
+      <LocalAirQualityMonitor className="shadow-2xl" />
 
       {/* Atmospheric Vitals Grid */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
@@ -93,12 +132,21 @@ export const EnvironmentExposure: React.FC = () => {
         </div>
 
         {/* Pollen */}
-        <div className="p-5 bg-slate-900/90 rounded-2xl border border-slate-800 shadow-md">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Allergen Pollen Level</span>
-          <div className="flex items-baseline gap-1 mt-1">
-            <span className="text-2xl font-black text-cyan-300">{environment.pollenLevel}</span>
+        <div className="p-5 bg-slate-900/90 rounded-2xl border border-slate-800 shadow-md flex flex-col justify-between">
+          <div>
+            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Allergen Pollen Level</span>
+            <div className="flex items-baseline gap-1 mt-1">
+              <span className="text-2xl font-black text-cyan-300">{environment.pollenLevel}</span>
+            </div>
+            <p className="text-[10px] text-slate-400 mt-2">Predominant: Birch & Oak pollens</p>
           </div>
-          <p className="text-[10px] text-slate-400 mt-2">Predominant: Birch & Oak pollens</p>
+          <button
+            onClick={() => setShowAllergyOverlay(true)}
+            className="mt-3 text-[11px] font-semibold text-emerald-400 hover:text-emerald-300 flex items-center gap-1 transition-colors pt-2 border-t border-slate-800/80"
+          >
+            <span>Inspect Risk Zones Overlay</span>
+            <Flower2 className="w-3.5 h-3.5" />
+          </button>
         </div>
       </div>
 

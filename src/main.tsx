@@ -1,6 +1,7 @@
 import {createRoot} from 'react-dom/client';
 import App from './App.tsx';
 import './index.css';
+import './services/firebase';
 
 // Google Maps Platform Quota Listener (Tier 1 Global Entrypoint)
 (window as any).gm_authFailure = () => {

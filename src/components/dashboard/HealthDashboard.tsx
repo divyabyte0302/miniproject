@@ -19,6 +19,13 @@ import {
   ExternalLink,
 } from 'lucide-react';
 import { storage } from '../../services/storage';
+import { LatestReportAISummaryCard } from './LatestReportAISummaryCard';
+import { LocalAirQualityMonitor } from './LocalAirQualityMonitor';
+import {
+  BiometricTrendToast,
+  detectPositiveBiometricTrends,
+  BiometricTrendAlert,
+} from './BiometricTrendToast';
 import {
   UserProfile,
   HealthSnapshot,
@@ -46,6 +53,9 @@ export const HealthDashboard: React.FC<HealthDashboardProps> = ({
   const [medications, setMedications] = React.useState<Medication[]>(storage.getMedications());
   const [insights, setInsights] = React.useState<AIInsight[]>(storage.getInsights());
   const [records, setRecords] = React.useState<MedicalRecord[]>(storage.getRecords());
+  const [measurements, setMeasurements] = React.useState(storage.getMeasurements());
+  const [trendAlerts, setTrendAlerts] = React.useState<BiometricTrendAlert[]>([]);
+  const [hasEvaluatedTrends, setHasEvaluatedTrends] = React.useState(false);
 
   React.useEffect(() => {
     return storage.subscribe(() => {
@@ -57,7 +67,26 @@ export const HealthDashboard: React.FC<HealthDashboardProps> = ({
       setMedications(storage.getMedications());
       setInsights(storage.getInsights());
       setRecords(storage.getRecords());
+      setMeasurements(storage.getMeasurements());
     });
+  }, []);
+
+  // Detect positive biometric trends on mount and when snapshots change
+  React.useEffect(() => {
+    if (snapshots.length > 0 && !hasEvaluatedTrends) {
+      const detected = detectPositiveBiometricTrends(snapshots, measurements);
+      setTrendAlerts(detected);
+      setHasEvaluatedTrends(true);
+    }
+  }, [snapshots, measurements, hasEvaluatedTrends]);
+
+  const handleReTriggerTrendAlerts = () => {
+    const detected = detectPositiveBiometricTrends(snapshots, measurements);
+    setTrendAlerts(detected);
+  };
+
+  const handleDismissTrendAlert = React.useCallback((id: string) => {
+    setTrendAlerts((prev) => prev.filter((a) => a.id !== id));
   }, []);
 
   const upcomingCheckup = checkups.find((c) => c.status === 'UPCOMING');
@@ -81,6 +110,23 @@ export const HealthDashboard: React.FC<HealthDashboardProps> = ({
             <p className="text-slate-400 text-sm mt-1 max-w-xl">
               Your personal profile is continuously harmonizing authorized wearable vitals, clinical reports, medication schedules, and local atmospheric exposure.
             </p>
+
+            {/* Positive Biometric Trends Quick Indicator Pill */}
+            <div className="mt-3 flex items-center gap-2">
+              <button
+                onClick={handleReTriggerTrendAlerts}
+                className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 text-xs font-semibold transition-all group shadow-sm active:scale-95"
+                title="Click to re-open positive biometric trend alerts"
+              >
+                <TrendingUp className="w-3.5 h-3.5 text-emerald-400 group-hover:scale-110 transition-transform" />
+                <span>
+                  {trendAlerts.length > 0
+                    ? `${trendAlerts.length} Significant Positive Trends Active`
+                    : 'Check Biometric Trends'}
+                </span>
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+              </button>
+            </div>
           </div>
 
           {/* Profile Completion Indicator */}
@@ -188,7 +234,10 @@ export const HealthDashboard: React.FC<HealthDashboardProps> = ({
         </div>
       </div>
 
-      {/* 3. Middle Section: Upcoming Monthly Check-up & Environmental Exposure */}
+      {/* 3. AI-Driven Latest Health Report Summary & Actionable Lifestyle Improvement Card */}
+      <LatestReportAISummaryCard onNavigateTab={onNavigateTab} />
+
+      {/* 4. Middle Section: Upcoming Monthly Check-up & Environmental Exposure */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Upcoming Check-up Workflow Card (Prompt 8) */}
         <div className="lg:col-span-1 bg-gradient-to-b from-slate-900 to-slate-950 p-5 rounded-2xl border border-slate-800 shadow-md flex flex-col justify-between">
@@ -229,65 +278,8 @@ export const HealthDashboard: React.FC<HealthDashboardProps> = ({
           </div>
         </div>
 
-        {/* Environmental Exposure Card (Prompt 15 / Prompt 5) */}
-        <div className="lg:col-span-1 bg-slate-900/90 p-5 rounded-2xl border border-slate-800 shadow-md flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-between mb-3">
-              <span className="px-2.5 py-1 text-[10px] font-bold uppercase rounded-md bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">
-                Atmospheric Intelligence
-              </span>
-              <Wind className="w-4 h-4 text-cyan-400" />
-            </div>
-            <h2 className="text-base font-bold text-white">Environmental Exposure</h2>
-            <p className="text-xs text-slate-400 mt-1">{environment.location}</p>
-
-            <div className="mt-4 grid grid-cols-2 gap-2">
-              <div className="p-3 bg-slate-950/70 rounded-xl border border-slate-800">
-                <span className="text-[10px] text-slate-400 uppercase font-medium">Air Quality Index</span>
-                <div className="flex items-baseline gap-1 mt-0.5">
-                  <span className="text-xl font-bold text-emerald-400 font-mono">{environment.aqi}</span>
-                  <span className="text-[11px] text-emerald-300 font-medium">({environment.aqiCategory})</span>
-                </div>
-              </div>
-
-              <div className="p-3 bg-slate-950/70 rounded-xl border border-slate-800">
-                <span className="text-[10px] text-slate-400 uppercase font-medium">PM2.5 Exposure</span>
-                <div className="flex items-baseline gap-1 mt-0.5">
-                  <span className="text-xl font-bold text-white font-mono">{environment.pm25}</span>
-                  <span className="text-[10px] text-slate-400">ug/m³</span>
-                </div>
-              </div>
-
-              <div className="p-3 bg-slate-950/70 rounded-xl border border-slate-800">
-                <span className="text-[10px] text-slate-400 uppercase font-medium">UV Index</span>
-                <div className="flex items-baseline gap-1 mt-0.5">
-                  <span className="text-xl font-bold text-amber-400 font-mono">{environment.uvIndex}</span>
-                  <span className="text-[10px] text-slate-400">Moderate</span>
-                </div>
-              </div>
-
-              <div className="p-3 bg-slate-950/70 rounded-xl border border-slate-800">
-                <span className="text-[10px] text-slate-400 uppercase font-medium">Tree Pollen</span>
-                <div className="flex items-baseline gap-1 mt-0.5">
-                  <span className="text-base font-bold text-cyan-300">{environment.pollenLevel}</span>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div className="mt-4 pt-3 border-t border-slate-800/60 space-y-2">
-            <p className="text-[11px] text-slate-300 leading-relaxed bg-cyan-950/30 p-2.5 rounded-lg border border-cyan-800/30">
-              💡 {environment.healthAdvisory}
-            </p>
-            <button
-              onClick={() => onNavigateTab('safest_route')}
-              className="w-full py-2 bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-colors"
-            >
-              <span>Safest Route via Satellites</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </button>
-          </div>
-        </div>
+        {/* Local Air Quality Monitor Widget with Geolocation & High Pollution Alert Triggers */}
+        <LocalAirQualityMonitor onNavigateTab={onNavigateTab} className="lg:col-span-1" />
 
         {/* Medication Summary Card */}
         <div className="lg:col-span-1 bg-slate-900/90 p-5 rounded-2xl border border-slate-800 shadow-md flex flex-col justify-between">
@@ -440,6 +432,14 @@ export const HealthDashboard: React.FC<HealthDashboardProps> = ({
           </div>
         </div>
       )}
+
+      {/* 6. Mini-Toast Notification System for Significant Positive Biometric Trends */}
+      <BiometricTrendToast
+        alerts={trendAlerts}
+        onNavigateTab={onNavigateTab}
+        onDismissAlert={handleDismissTrendAlert}
+        autoDismissMs={7500}
+      />
     </div>
   );
 };

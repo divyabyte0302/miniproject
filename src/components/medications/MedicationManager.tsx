@@ -8,9 +8,13 @@ import {
   AlertCircle,
   Calendar,
   X,
+  BellRing,
+  Bell,
 } from 'lucide-react';
 import { storage } from '../../services/storage';
 import { Medication } from '../../types';
+import { MedicationNotificationSchedule } from './MedicationNotificationSchedule';
+import { formatTime24to12 } from '../../services/medicationNotificationService';
 
 export const MedicationManager: React.FC = () => {
   const [medications, setMedications] = React.useState<Medication[]>(storage.getMedications());
@@ -22,6 +26,7 @@ export const MedicationManager: React.FC = () => {
   const [dosage, setDosage] = React.useState('');
   const [frequency, setFrequency] = React.useState('Once daily with breakfast');
   const [category, setCategory] = React.useState<Medication['category']>('Cardiovascular');
+  const [intakeTime, setIntakeTime] = React.useState('08:00');
   const [instructions, setInstructions] = React.useState('');
   const [prescribedBy, setPrescribedBy] = React.useState('Dr. Sarah Mitchell, MD');
 
@@ -58,13 +63,25 @@ export const MedicationManager: React.FC = () => {
       adherenceRate: 100,
       doctorVerified: true,
       category,
+      dailyIntakeTimes: [intakeTime],
+      remindersEnabled: true,
+      schedules: [
+        {
+          id: `sch_new_${Date.now()}`,
+          time: intakeTime,
+          label: 'Scheduled Dose',
+          enabled: true,
+          offsetMinutes: 0,
+        },
+      ],
     });
 
     setShowAddModal(false);
     setName('');
     setDosage('');
     setInstructions('');
-    setToastMsg(`Added ${name} to active regimen.`);
+    setIntakeTime('08:00');
+    setToastMsg(`Added ${name} with daily push reminder at ${formatTime24to12(intakeTime)}.`);
     setTimeout(() => setToastMsg(null), 3000);
   };
 
@@ -98,6 +115,26 @@ export const MedicationManager: React.FC = () => {
           <span>{toastMsg}</span>
         </div>
       )}
+
+      {/* Medication Notification Schedule & Browser Push Reminders Feature */}
+      <MedicationNotificationSchedule
+        medications={medications}
+        onLogDose={handleLogDose}
+        className="shadow-2xl"
+      />
+
+      {/* Medication Cards Section Header */}
+      <div className="flex items-center justify-between pt-2">
+        <div>
+          <h2 className="text-base font-bold text-white flex items-center gap-2">
+            <Pill className="w-4 h-4 text-purple-400" />
+            <span>Prescription & Supplement Vault</span>
+          </h2>
+          <p className="text-xs text-slate-400">
+            {medications.filter((m) => m.isActive).length} active prescriptions currently monitored
+          </p>
+        </div>
+      </div>
 
       {/* Medication Cards List */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -134,6 +171,24 @@ export const MedicationManager: React.FC = () => {
                 <Clock className="w-3.5 h-3.5 text-slate-400" />
                 {med.frequency}
               </p>
+
+              {/* Configured Daily Push Intake Times */}
+              {med.dailyIntakeTimes && med.dailyIntakeTimes.length > 0 && (
+                <div className="mt-2.5 flex items-center gap-1.5 flex-wrap">
+                  <span className="text-[10px] text-slate-500 flex items-center gap-1">
+                    <Bell className="w-3 h-3 text-purple-400" />
+                    Push Times:
+                  </span>
+                  {med.dailyIntakeTimes.map((t, idx) => (
+                    <span
+                      key={idx}
+                      className="px-2 py-0.5 rounded-md bg-purple-500/10 border border-purple-500/30 text-[10px] font-mono text-purple-300"
+                    >
+                      {formatTime24to12(t)}
+                    </span>
+                  ))}
+                </div>
+              )}
 
               <div className="mt-3 p-2.5 bg-slate-950/70 rounded-xl border border-slate-800 text-[11px] text-slate-400">
                 {med.instructions}
@@ -227,14 +282,26 @@ export const MedicationManager: React.FC = () => {
                 </div>
               </div>
 
-              <div>
-                <label className="block text-slate-300 font-medium mb-1">Frequency</label>
-                <input
-                  type="text"
-                  value={frequency}
-                  onChange={(e) => setFrequency(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-white focus:outline-none focus:border-purple-500"
-                />
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-slate-300 font-medium mb-1">Frequency</label>
+                  <input
+                    type="text"
+                    value={frequency}
+                    onChange={(e) => setFrequency(e.target.value)}
+                    className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-white focus:outline-none focus:border-purple-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-slate-300 font-medium mb-1">Daily Intake Time</label>
+                  <input
+                    type="time"
+                    required
+                    value={intakeTime}
+                    onChange={(e) => setIntakeTime(e.target.value)}
+                    className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-white font-mono focus:outline-none focus:border-purple-500"
+                  />
+                </div>
               </div>
 
               <div>

@@ -3,6 +3,7 @@ import {
   ConsentSettings,
   ConnectedDevice,
   HealthSnapshot,
+  WearableMeasurement,
   MedicalRecord,
   Medication,
   EnvironmentalMeasurement,
@@ -13,12 +14,19 @@ import {
   AuditLog,
   UserRole,
 } from '../types';
+import {
+  saveWearableMeasurementToFirestore,
+  saveWearableDeviceToFirestore,
+  saveHealthSnapshotToFirestore,
+  saveUserProfileToFirestore,
+} from './firebase';
 
 const STORAGE_KEYS = {
   USER: 'lifesphere_user',
   ROLE: 'lifesphere_role',
   CONSENT: 'lifesphere_consent',
   DEVICES: 'lifesphere_devices',
+  MEASUREMENTS: 'lifesphere_measurements',
   SNAPSHOTS: 'lifesphere_snapshots',
   RECORDS: 'lifesphere_records',
   MEDICATIONS: 'lifesphere_medications',
@@ -66,10 +74,16 @@ const initialDevices: ConnectedDevice[] = [
     id: 'dev_pixel_watch_2',
     name: 'Google Pixel Watch 2',
     brand: 'Google Health Connect',
-    model: 'GWT9R Wear OS',
+    model: 'GWT9R Wear OS 4.0',
+    category: 'smartwatch',
+    connectionType: 'bluetooth_le',
+    bluetoothAddress: '4C:75:A8:92:B1:04',
+    rssi: -56,
     status: 'connected',
     batteryLevel: 88,
-    lastSync: '2 minutes ago',
+    lastSync: '1 minute ago',
+    lastPacketRawHex: '16 4C 00 24 03 62 1A F2',
+    firestoreSynced: true,
     enabledMetrics: {
       steps: true,
       heartRate: true,
@@ -82,13 +96,94 @@ const initialDevices: ConnectedDevice[] = [
     },
   },
   {
-    id: 'dev_garmin_965',
-    name: 'Garmin Forerunner 965',
-    brand: 'Garmin Health',
-    model: 'FR-965-GPS',
+    id: 'dev_apple_watch_ultra',
+    name: 'Apple Watch Ultra 2',
+    brand: 'Apple Health',
+    model: 'A2986 watchOS 10.4',
+    category: 'smartwatch',
+    connectionType: 'bluetooth_le',
+    bluetoothAddress: 'A4:C3:F0:8D:19:2E',
+    rssi: -62,
     status: 'connected',
-    batteryLevel: 74,
-    lastSync: '14 minutes ago',
+    batteryLevel: 94,
+    lastSync: 'Just now',
+    lastPacketRawHex: '10 48 00 1E 02 98 24 3A',
+    firestoreSynced: true,
+    enabledMetrics: {
+      steps: true,
+      heartRate: true,
+      restingHeartRate: true,
+      sleep: true,
+      activity: true,
+      calories: true,
+      bloodOxygen: true,
+      bodyTemperature: true,
+    },
+  },
+  {
+    id: 'dev_pixel8_companion',
+    name: 'Google Pixel 8 Pro Companion',
+    brand: 'Android Companion',
+    model: 'Tensor G3 Sensor Hub',
+    category: 'smartphone',
+    connectionType: 'bluetooth_le',
+    bluetoothAddress: 'F2:88:1B:77:3A:90',
+    rssi: -48,
+    status: 'connected',
+    batteryLevel: 82,
+    lastSync: 'Just now',
+    lastPacketRawHex: '02 01 06 1A FF 4C 00 02',
+    firestoreSynced: true,
+    enabledMetrics: {
+      steps: true,
+      heartRate: false,
+      restingHeartRate: false,
+      sleep: true,
+      activity: true,
+      calories: true,
+      bloodOxygen: false,
+      bodyTemperature: false,
+    },
+  },
+  {
+    id: 'dev_whoop_strap',
+    name: 'Whoop 4.0 Biometric Strap',
+    brand: 'Whoop',
+    model: 'Whoop BLE 4.0 Sensor',
+    category: 'wristband',
+    connectionType: 'bluetooth_le',
+    bluetoothAddress: 'E8:42:01:DF:7C:15',
+    rssi: -64,
+    status: 'connected',
+    batteryLevel: 71,
+    lastSync: '3 minutes ago',
+    lastPacketRawHex: '16 4D 02 44 01 70 19 BC',
+    firestoreSynced: true,
+    enabledMetrics: {
+      steps: false,
+      heartRate: true,
+      restingHeartRate: true,
+      sleep: true,
+      activity: true,
+      calories: true,
+      bloodOxygen: true,
+      bodyTemperature: true,
+    },
+  },
+  {
+    id: 'dev_fitbit_charge6',
+    name: 'Fitbit Charge 6 Band',
+    brand: 'Fitbit',
+    model: 'FB-423 Continuous ECG/HR',
+    category: 'wristband',
+    connectionType: 'bluetooth_le',
+    bluetoothAddress: 'C0:28:8D:34:E9:12',
+    rssi: -59,
+    status: 'connected',
+    batteryLevel: 65,
+    lastSync: '12 minutes ago',
+    lastPacketRawHex: '10 46 00 12 01 99 20 AA',
+    firestoreSynced: true,
     enabledMetrics: {
       steps: true,
       heartRate: true,
@@ -100,24 +195,78 @@ const initialDevices: ConnectedDevice[] = [
       bodyTemperature: false,
     },
   },
+];
+
+const initialMeasurements: WearableMeasurement[] = [
   {
-    id: 'dev_oura_gen3',
-    name: 'Oura Ring Gen 3 Horizon',
-    brand: 'Oura Ring',
-    model: 'Oura Heritage 3',
-    status: 'connected',
-    batteryLevel: 62,
-    lastSync: '1 hour ago',
-    enabledMetrics: {
-      steps: false,
-      heartRate: true,
-      restingHeartRate: true,
-      sleep: true,
-      activity: false,
-      calories: false,
-      bloodOxygen: true,
-      bodyTemperature: true,
-    },
+    id: 'meas_init_01',
+    userId: initialUser.uid,
+    metric: 'heart_rate',
+    value: 68,
+    unit: 'bpm',
+    source: 'Google Pixel Watch 2',
+    deviceId: 'dev_pixel_watch_2',
+    deviceCategory: 'smartwatch',
+    rawHex: '16 44 00 24 03',
+    firestoreSynced: true,
+    cloudDocId: 'fs_meas_001',
+    timestamp: '2026-10-11T08:32:00Z',
+  },
+  {
+    id: 'meas_init_02',
+    userId: initialUser.uid,
+    metric: 'blood_oxygen',
+    value: 98.6,
+    unit: '%',
+    source: 'Apple Watch Ultra 2',
+    deviceId: 'dev_apple_watch_ultra',
+    deviceCategory: 'smartwatch',
+    rawHex: '00 62 03 E8 00',
+    firestoreSynced: true,
+    cloudDocId: 'fs_meas_002',
+    timestamp: '2026-10-11T08:31:45Z',
+  },
+  {
+    id: 'meas_init_03',
+    userId: initialUser.uid,
+    metric: 'steps',
+    value: 9450,
+    unit: 'steps',
+    source: 'Google Pixel 8 Pro Companion',
+    deviceId: 'dev_pixel8_companion',
+    deviceCategory: 'smartphone',
+    rawHex: '01 00 00 24 EA',
+    firestoreSynced: true,
+    cloudDocId: 'fs_meas_003',
+    timestamp: '2026-10-11T08:31:00Z',
+  },
+  {
+    id: 'meas_init_04',
+    userId: initialUser.uid,
+    metric: 'hrv',
+    value: 62,
+    unit: 'ms',
+    source: 'Whoop 4.0 Biometric Strap',
+    deviceId: 'dev_whoop_strap',
+    deviceCategory: 'wristband',
+    rawHex: '10 3E 00 00',
+    firestoreSynced: true,
+    cloudDocId: 'fs_meas_004',
+    timestamp: '2026-10-11T08:30:15Z',
+  },
+  {
+    id: 'meas_init_05',
+    userId: initialUser.uid,
+    metric: 'body_temp',
+    value: 36.6,
+    unit: '°C',
+    source: 'Fitbit Charge 6 Band',
+    deviceId: 'dev_fitbit_charge6',
+    deviceCategory: 'wristband',
+    rawHex: '00 01 6E FE',
+    firestoreSynced: true,
+    cloudDocId: 'fs_meas_005',
+    timestamp: '2026-10-11T08:29:30Z',
   },
 ];
 
@@ -301,6 +450,17 @@ const initialMedications: Medication[] = [
     adherenceRate: 96,
     doctorVerified: true,
     category: 'Supplement',
+    remindersEnabled: true,
+    dailyIntakeTimes: ['08:00'],
+    schedules: [
+      {
+        id: 'sch_med01_1',
+        time: '08:00',
+        label: 'Breakfast Dose',
+        enabled: true,
+        offsetMinutes: 0,
+      },
+    ],
   },
   {
     id: 'med_02',
@@ -315,6 +475,17 @@ const initialMedications: Medication[] = [
     adherenceRate: 92,
     doctorVerified: true,
     category: 'Cardiovascular',
+    remindersEnabled: true,
+    dailyIntakeTimes: ['19:30'],
+    schedules: [
+      {
+        id: 'sch_med02_1',
+        time: '19:30',
+        label: 'Evening Dinner Dose',
+        enabled: true,
+        offsetMinutes: 0,
+      },
+    ],
   },
   {
     id: 'med_03',
@@ -329,6 +500,17 @@ const initialMedications: Medication[] = [
     adherenceRate: 88,
     doctorVerified: false,
     category: 'Supplement',
+    remindersEnabled: true,
+    dailyIntakeTimes: ['22:15'],
+    schedules: [
+      {
+        id: 'sch_med03_1',
+        time: '22:15',
+        label: 'Pre-Sleep Recovery Dose',
+        enabled: true,
+        offsetMinutes: 5,
+      },
+    ],
   },
 ];
 
@@ -565,6 +747,7 @@ class LifeSphereStorageService {
   private currentRole: UserRole = 'USER';
   private consent: ConsentSettings = initialConsent;
   private devices: ConnectedDevice[] = initialDevices;
+  private measurements: WearableMeasurement[] = initialMeasurements;
   private snapshots: HealthSnapshot[] = initialSnapshots;
   private records: MedicalRecord[] = initialRecords;
   private medications: Medication[] = initialMedications;
@@ -596,6 +779,9 @@ class LifeSphereStorageService {
 
       const d = localStorage.getItem(STORAGE_KEYS.DEVICES);
       if (d) this.devices = JSON.parse(d);
+
+      const meas = localStorage.getItem(STORAGE_KEYS.MEASUREMENTS);
+      if (meas) this.measurements = JSON.parse(meas);
 
       const s = localStorage.getItem(STORAGE_KEYS.SNAPSHOTS);
       if (s) this.snapshots = JSON.parse(s);
@@ -641,6 +827,7 @@ class LifeSphereStorageService {
       localStorage.setItem(STORAGE_KEYS.ROLE, this.currentRole);
       localStorage.setItem(STORAGE_KEYS.CONSENT, JSON.stringify(this.consent));
       localStorage.setItem(STORAGE_KEYS.DEVICES, JSON.stringify(this.devices));
+      localStorage.setItem(STORAGE_KEYS.MEASUREMENTS, JSON.stringify(this.measurements.slice(0, 100)));
       localStorage.setItem(STORAGE_KEYS.SNAPSHOTS, JSON.stringify(this.snapshots));
       localStorage.setItem(STORAGE_KEYS.RECORDS, JSON.stringify(this.records));
       localStorage.setItem(STORAGE_KEYS.MEDICATIONS, JSON.stringify(this.medications));
@@ -750,6 +937,56 @@ class LifeSphereStorageService {
     this.touchSync();
     this.logAction('WEARABLE_SYNC', 'wearable_devices', deviceId, 'Manual wearable synchronization triggered');
     this.saveToStorage();
+    const dev = this.devices.find((d) => d.id === deviceId);
+    if (dev) {
+      saveWearableDeviceToFirestore(dev);
+    }
+  }
+
+  public addDevice(device: ConnectedDevice): void {
+    this.devices = [device, ...this.devices.filter((d) => d.id !== device.id)];
+    this.logAction('DEVICE_PAIRED', 'wearable_devices', device.id, `Paired new ${device.category}: ${device.name}`);
+    this.touchSync();
+    this.saveToStorage();
+    saveWearableDeviceToFirestore(device);
+  }
+
+  public removeDevice(deviceId: string): void {
+    const target = this.devices.find((d) => d.id === deviceId);
+    this.devices = this.devices.filter((d) => d.id !== deviceId);
+    this.logAction('DEVICE_UNPAIRED', 'wearable_devices', deviceId, `Unpaired ${target?.name || deviceId}`);
+    this.touchSync();
+    this.saveToStorage();
+  }
+
+  public updateDevice(deviceId: string, partial: Partial<ConnectedDevice>): void {
+    this.devices = this.devices.map((d) => (d.id === deviceId ? { ...d, ...partial } : d));
+    const updated = this.devices.find((d) => d.id === deviceId);
+    if (updated) {
+      saveWearableDeviceToFirestore(updated);
+    }
+    this.saveToStorage();
+  }
+
+  // Telemetry Measurements (Live Bluetooth stream + Backend persistence)
+  public getMeasurements(): WearableMeasurement[] {
+    return this.measurements;
+  }
+
+  public addWearableMeasurement(meas: WearableMeasurement): void {
+    this.measurements = [meas, ...this.measurements.slice(0, 199)];
+    this.touchSync();
+    this.saveToStorage();
+
+    // Persist to Firebase Firestore
+    saveWearableMeasurementToFirestore(meas).then((res) => {
+      if (res.success && res.docId) {
+        this.measurements = this.measurements.map((m) =>
+          m.id === meas.id ? { ...m, firestoreSynced: true, cloudDocId: res.docId } : m
+        );
+        this.notify();
+      }
+    });
   }
 
   // Snapshots
@@ -825,11 +1062,56 @@ class LifeSphereStorageService {
     this.saveToStorage();
   }
 
-  public logDoseTaken(medId: string): void {
-    this.medications = this.medications.map((m) =>
-      m.id === medId ? { ...m, adherenceRate: Math.min(100, m.adherenceRate + 2) } : m
-    );
+  public logDoseTaken(medId: string, scheduleId?: string): void {
+    const today = new Date().toISOString().split('T')[0];
+    this.medications = this.medications.map((m) => {
+      if (m.id !== medId) return m;
+      const updatedSchedules = m.schedules?.map((s) =>
+        scheduleId && s.id === scheduleId ? { ...s, lastTakenDate: today, snoozedUntil: undefined } : s
+      );
+      return {
+        ...m,
+        adherenceRate: Math.min(100, m.adherenceRate + 2),
+        schedules: updatedSchedules || m.schedules,
+      };
+    });
     this.logAction('DOSE_LOGGED', 'medications', medId, 'User marked scheduled dose taken');
+    this.touchSync();
+    this.saveToStorage();
+  }
+
+  public updateMedication(medId: string, updates: Partial<Medication>): void {
+    this.medications = this.medications.map((m) =>
+      m.id === medId ? { ...m, ...updates } : m
+    );
+    this.logAction('MEDICATION_UPDATED', 'medications', medId, 'Updated medication schedule details');
+    this.touchSync();
+    this.saveToStorage();
+  }
+
+  public updateMedicationSchedule(
+    medId: string,
+    dailyIntakeTimes: string[],
+    remindersEnabled: boolean,
+    schedules?: Medication['schedules']
+  ): void {
+    this.medications = this.medications.map((m) => {
+      if (m.id !== medId) return m;
+      const newSchedules = schedules || dailyIntakeTimes.map((time, idx) => ({
+        id: `sch_${medId}_${idx}_${Date.now()}`,
+        time,
+        label: idx === 0 ? 'Primary Dose' : `Dose ${idx + 1}`,
+        enabled: true,
+        offsetMinutes: 0,
+      }));
+      return {
+        ...m,
+        dailyIntakeTimes,
+        remindersEnabled,
+        schedules: newSchedules,
+      };
+    });
+    this.logAction('MEDICATION_SCHEDULE_CONFIGURED', 'medications', medId, `Configured daily intake schedule: ${dailyIntakeTimes.join(', ')}`);
     this.touchSync();
     this.saveToStorage();
   }

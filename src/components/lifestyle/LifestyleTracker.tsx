@@ -15,6 +15,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { storage } from '../../services/storage';
+import { HabitStreakTracker } from './HabitStreakTracker';
 
 export const LifestyleTracker: React.FC = () => {
   const [waterMl, setWaterMl] = React.useState(2250);
@@ -93,6 +94,9 @@ export const LifestyleTracker: React.FC = () => {
           </div>
         </div>
       </div>
+
+      {/* Habit Streak Gamification (Flame Icons, Day Counts, Medication & Wellness Streaks) */}
+      <HabitStreakTracker />
 
       {/* Micro-Dashboard 4 Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">

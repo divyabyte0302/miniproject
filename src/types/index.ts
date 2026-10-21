@@ -28,16 +28,36 @@ export interface ConsentSettings {
   updatedAt: string;
 }
 
-export type WearableBrand = 'Apple Health' | 'Garmin Health' | 'Google Health Connect' | 'Fitbit' | 'Oura Ring';
+export type WearableDeviceCategory = 'smartwatch' | 'smartphone' | 'wristband';
+
+export type WearableBrand =
+  | 'Apple Health'
+  | 'Garmin Health'
+  | 'Google Health Connect'
+  | 'Fitbit'
+  | 'Oura Ring'
+  | 'Samsung Galaxy'
+  | 'Whoop'
+  | 'Polar'
+  | 'Xiaomi Band'
+  | 'Generic Bluetooth LE'
+  | 'Android Companion';
 
 export interface ConnectedDevice {
   id: string;
   name: string;
   brand: WearableBrand;
   model: string;
+  category: WearableDeviceCategory;
+  connectionType: 'bluetooth_le' | 'bluetooth_classic' | 'health_connect' | 'cloud_api';
   status: 'connected' | 'disconnected' | 'syncing';
   batteryLevel: number;
   lastSync: string;
+  bluetoothAddress?: string;
+  rssi?: number; // e.g. -64 dBm
+  isRealBle?: boolean;
+  lastPacketRawHex?: string;
+  firestoreSynced?: boolean;
   enabledMetrics: {
     steps: boolean;
     heartRate: boolean;
@@ -58,6 +78,10 @@ export interface WearableMeasurement {
   unit: string;
   source: string;
   deviceId: string;
+  deviceCategory?: WearableDeviceCategory;
+  rawHex?: string;
+  firestoreSynced?: boolean;
+  cloudDocId?: string;
   timestamp: string;
 }
 
@@ -96,6 +120,16 @@ export interface MedicalRecord {
   doctorNotes?: string;
 }
 
+export interface MedicationDoseSchedule {
+  id: string;
+  time: string; // "HH:MM" 24h format, e.g. "08:00", "13:00", "20:00"
+  label?: string; // e.g. "Breakfast", "Lunch", "Dinner", "Bedtime", "Morning Dose"
+  enabled: boolean;
+  offsetMinutes?: number; // Reminder timing: 0 (at time of dose), 5, 10, 15 min before
+  lastTakenDate?: string; // YYYY-MM-DD
+  snoozedUntil?: string; // ISO string if currently snoozed
+}
+
 export interface Medication {
   id: string;
   userId: string;
@@ -110,6 +144,9 @@ export interface Medication {
   adherenceRate: number; // 0 - 100%
   doctorVerified: boolean;
   category: 'Cardiovascular' | 'Metabolic' | 'Respiratory' | 'Supplement' | 'Other';
+  dailyIntakeTimes?: string[]; // e.g. ['08:00', '20:00']
+  schedules?: MedicationDoseSchedule[];
+  remindersEnabled?: boolean;
 }
 
 export interface EnvironmentalMeasurement {

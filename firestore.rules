@@ -67,6 +67,22 @@ service cloud.firestore {
       allow delete: if isSignedIn() && resource.data.userId == request.auth.uid;
     }
 
+    // Wearable Connected Devices (Smartwatches, Smartphones, Wristbands)
+    match /wearable_devices/{deviceId} {
+      allow read: if (isSignedIn() && resource.data.userId == request.auth.uid) || 
+                     hasDoctorAccess(resource.data.userId);
+      allow create, update: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+      allow delete: if isSignedIn() && resource.data.userId == request.auth.uid;
+    }
+
+    // Lifestyle Records
+    match /lifestyle_records/{recordId} {
+      allow read: if (isSignedIn() && resource.data.userId == request.auth.uid) || 
+                     hasDoctorAccess(resource.data.userId);
+      allow create, update: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+      allow delete: if isSignedIn() && resource.data.userId == request.auth.uid;
+    }
+
     // Medical Records & Lab Reports
     match /medical_records/{recordId} {
       allow read: if (isSignedIn() && resource.data.userId == request.auth.uid) || 
