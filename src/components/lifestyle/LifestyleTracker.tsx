@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { storage } from '../../services/storage';
 import { HabitStreakTracker } from './HabitStreakTracker';
+import { HabitStreakHistoryChart } from './HabitStreakHistoryChart';
 
 export const LifestyleTracker: React.FC = () => {
   const [waterMl, setWaterMl] = React.useState(2250);
@@ -97,6 +98,9 @@ export const LifestyleTracker: React.FC = () => {
 
       {/* Habit Streak Gamification (Flame Icons, Day Counts, Medication & Wellness Streaks) */}
       <HabitStreakTracker />
+
+      {/* 30-Day Historical Habit Streak Progress Chart via Recharts */}
+      <HabitStreakHistoryChart />
 
       {/* Micro-Dashboard 4 Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
