@@ -16,6 +16,8 @@ import {
   Zap,
   Download,
   FileText,
+  Utensils,
+  Trash2,
 } from 'lucide-react';
 import { storage } from '../../services/storage';
 import { HabitStreakTracker } from './HabitStreakTracker';
@@ -25,6 +27,7 @@ import { CommunityChallenges } from './CommunityChallenges';
 import { CommunityActivityFeed } from './CommunityActivityFeed';
 import { LifestyleReminderManager } from './LifestyleReminderManager';
 import { NumericalHabitGoals } from './NumericalHabitGoals';
+import { VoiceLifestyleLogger } from './VoiceLifestyleLogger';
 
 export const LifestyleTracker: React.FC = () => {
   const [waterMl, setWaterMl] = React.useState(2250);
@@ -34,6 +37,13 @@ export const LifestyleTracker: React.FC = () => {
   const [stressLevel, setStressLevel] = React.useState<'Low' | 'Moderate' | 'Elevated'>('Low');
   const [sleepScore] = React.useState(88);
   const [toast, setToast] = React.useState<string | null>(null);
+
+  const [loggedMeals, setLoggedMeals] = React.useState<
+    { id: string; name: string; mealType: 'Breakfast' | 'Lunch' | 'Dinner' | 'Snack'; calories: number; timestamp: string }[]
+  >([
+    { id: 'm1', name: 'Oatmeal with Berries & Almond Milk', mealType: 'Breakfast', calories: 340, timestamp: '08:15 AM' },
+    { id: 'm2', name: 'Anti-Inflammatory Mediterranean Lunch', mealType: 'Lunch', calories: 480, timestamp: '01:10 PM' },
+  ]);
 
   const [habits, setHabits] = React.useState([
     { id: 'h1', title: 'Morning Hydration (500ml water before coffee)', done: true },
@@ -63,6 +73,33 @@ export const LifestyleTracker: React.FC = () => {
     setCaffeineMg((prev) => prev + mg);
     setToast(`Logged ${mg} mg caffeine`);
     setTimeout(() => setToast(null), 2500);
+  };
+
+  const handleVoiceLogMeal = (meal: { name: string; calories: number; mealType: 'Breakfast' | 'Lunch' | 'Dinner' | 'Snack' }) => {
+    const newMeal = {
+      id: `meal_${Date.now()}`,
+      name: meal.name,
+      mealType: meal.mealType,
+      calories: meal.calories,
+      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+    };
+    setLoggedMeals((prev) => [newMeal, ...prev]);
+    storage.logAction('LIFESTYLE_LOG', 'nutrition', `${meal.calories} kcal`, `Logged ${meal.name} via Voice Input`);
+    setToast(`🎙️ Voice Logged: ${meal.name} (${meal.calories} kcal)`);
+    setTimeout(() => setToast(null), 3000);
+  };
+
+  const handleVoiceLogActivity = (activity: { name: string; durationMinutes: number; caloriesBurned?: number }) => {
+    setActiveMinutes((prev) => prev + activity.durationMinutes);
+    storage.logAction('LIFESTYLE_LOG', 'activity', `${activity.durationMinutes} mins`, `Logged ${activity.name} via Voice Input`);
+    setToast(`🎙️ Voice Logged: +${activity.durationMinutes} mins active movement`);
+    setTimeout(() => setToast(null), 3000);
+  };
+
+  const handleDeleteMeal = (id: string) => {
+    setLoggedMeals((prev) => prev.filter((m) => m.id !== id));
+    setToast('Meal entry removed');
+    setTimeout(() => setToast(null), 2000);
   };
 
   const waterPct = Math.min(100, Math.round((waterMl / targetWaterMl) * 100));
@@ -204,6 +241,72 @@ export const LifestyleTracker: React.FC = () => {
               <span className="text-[10px] text-slate-400 block">4 of 5 Complete Today</span>
             </div>
           </div>
+        </div>
+      </div>
+
+      {/* Voice-to-Text Natural Language Command Interface */}
+      <VoiceLifestyleLogger
+        onLogMeal={handleVoiceLogMeal}
+        onLogWater={handleAddWater}
+        onLogActivity={handleVoiceLogActivity}
+        onLogCaffeine={handleLogCaffeine}
+      />
+
+      {/* Today's Logged Meals & Nutrition Summary */}
+      <div className="p-6 bg-slate-900/90 rounded-2xl border border-slate-800 shadow-xl space-y-4">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <Utensils className="w-5 h-5 text-amber-400" />
+            <div>
+              <h2 className="text-base font-bold text-white">Today's Logged Meals & Nutrition</h2>
+              <p className="text-xs text-slate-400">Logged via voice commands and manual entries</p>
+            </div>
+          </div>
+
+          <div className="text-right">
+            <span className="text-[10px] text-slate-400 uppercase font-mono block">Total Daily Intake</span>
+            <span className="text-xl font-black font-mono text-amber-400">
+              {loggedMeals.reduce((acc, m) => acc + m.calories, 0)} <span className="text-xs">kcal</span>
+            </span>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          {loggedMeals.map((meal) => (
+            <div
+              key={meal.id}
+              className="p-3.5 bg-slate-950 rounded-xl border border-slate-800 flex items-center justify-between gap-3"
+            >
+              <div className="space-y-0.5">
+                <div className="flex items-center gap-2">
+                  <span
+                    className={`px-2 py-0.5 text-[9px] font-bold font-mono uppercase rounded ${
+                      meal.mealType === 'Breakfast'
+                        ? 'bg-amber-500/20 text-amber-300'
+                        : meal.mealType === 'Lunch'
+                        ? 'bg-emerald-500/20 text-emerald-300'
+                        : meal.mealType === 'Dinner'
+                        ? 'bg-indigo-500/20 text-indigo-300'
+                        : 'bg-cyan-500/20 text-cyan-300'
+                    }`}
+                  >
+                    {meal.mealType}
+                  </span>
+                  <span className="text-[10px] font-mono text-slate-400">{meal.timestamp}</span>
+                </div>
+                <h3 className="text-xs font-bold text-white truncate max-w-[200px]">{meal.name}</h3>
+                <span className="text-xs font-mono font-bold text-amber-400 block">{meal.calories} kcal</span>
+              </div>
+
+              <button
+                onClick={() => handleDeleteMeal(meal.id)}
+                className="p-1.5 text-slate-500 hover:text-rose-400 transition-colors"
+                title="Remove meal entry"
+              >
+                <Trash2 className="w-4 h-4" />
+              </button>
+            </div>
+          ))}
         </div>
       </div>
 

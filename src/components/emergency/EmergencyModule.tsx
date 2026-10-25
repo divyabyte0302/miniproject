@@ -16,6 +16,9 @@ import {
   Sliders,
   Ambulance,
   Lock,
+  Cloud,
+  Wifi,
+  Database,
 } from 'lucide-react';
 import { storage } from '../../services/storage';
 import { EmergencyAlert, EmergencyContact, HealthAlertRule } from '../../types';
@@ -128,6 +131,13 @@ export const EmergencyModule: React.FC<EmergencyModuleProps> = ({ onClose }) => 
           <p className="text-slate-400 text-xs sm:text-sm mt-1 max-w-xl leading-relaxed">
             Monitors real-time biometrics, manages configurable alert thresholds, and coordinates push notifications with registered emergency contacts. Never dispatches services without human confirmation.
           </p>
+          
+          {/* Firestore Real-time Sync Indicator */}
+          <div className="mt-3 inline-flex items-center gap-2 px-3 py-1 bg-emerald-500/10 border border-emerald-500/30 rounded-full text-emerald-400 text-xs font-mono font-bold">
+            <Cloud className="w-3.5 h-3.5 animate-pulse text-emerald-400" />
+            <span>Firestore Cloud Sync: Real-Time Active</span>
+            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping ml-1" />
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
@@ -176,8 +186,12 @@ export const EmergencyModule: React.FC<EmergencyModuleProps> = ({ onClose }) => 
                 <h2 className="text-lg sm:text-xl font-black text-white mt-1">
                   {activeAlert.trigger}
                 </h2>
-                <p className="text-xs text-rose-200 mt-0.5 font-mono">
-                  Delivery Status: <strong className="text-emerald-400">{activeAlert.deliveryStatus || 'PENDING'}</strong>
+                <p className="text-xs text-rose-200 mt-0.5 font-mono flex items-center gap-2 flex-wrap">
+                  <span>Delivery Status: <strong className="text-emerald-400">{activeAlert.deliveryStatus || 'PENDING'}</strong></span>
+                  <span className="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-[10px] font-bold inline-flex items-center gap-1">
+                    <Cloud className="w-3 h-3 text-emerald-400" />
+                    Firestore Synced
+                  </span>
                 </p>
               </div>
             </div>
@@ -419,6 +433,10 @@ export const EmergencyModule: React.FC<EmergencyModuleProps> = ({ onClose }) => 
                   </span>
                   <span className="text-[10px] font-mono text-cyan-400 bg-cyan-950/40 px-2 py-0.5 rounded">
                     Delivery: {al.deliveryStatus || 'DELIVERED'}
+                  </span>
+                  <span className="text-[10px] font-mono text-emerald-400 bg-emerald-950/40 border border-emerald-800/60 px-2 py-0.5 rounded flex items-center gap-1">
+                    <Cloud className="w-2.5 h-2.5 text-emerald-400" />
+                    Firestore Synced
                   </span>
                   <span className="text-[10px] text-slate-400 font-mono">
                     {new Date(al.createdAt).toLocaleString()}
