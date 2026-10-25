@@ -70,8 +70,8 @@ export const AllergyForecastingOverlay: React.FC<AllergyForecastingOverlayProps>
   const forecast: AllergyForecastReport = React.useMemo(() => {
     return calculateAllergyForecast(
       weatherInput,
-      { lat: 37.7749, lng: -122.4194 },
-      env.location || 'San Francisco Metro / Bay Area, CA'
+      { lat: 11.6643, lng: 78.1460 },
+      env.location || 'Salem, Tamil Nadu, India'
     );
   }, [weatherInput, env.location]);
 

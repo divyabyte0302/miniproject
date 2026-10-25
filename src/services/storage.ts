@@ -11,6 +11,8 @@ import {
   Checkup,
   PersonalizedPlan,
   EmergencyAlert,
+  EmergencyContact,
+  HealthAlertRule,
   AuditLog,
   UserRole,
 } from '../types';
@@ -36,6 +38,8 @@ const STORAGE_KEYS = {
   PLAN: 'lifesphere_plan',
   ALERTS: 'lifesphere_alerts',
   AUDIT_LOGS: 'lifesphere_audit_logs',
+  CONTACTS: 'lifesphere_contacts',
+  RULES: 'lifesphere_rules',
   LAST_SYNC: 'lifesphere_last_sync',
   IS_OFFLINE: 'lifesphere_is_offline',
 };
@@ -517,16 +521,16 @@ const initialMedications: Medication[] = [
 const initialEnvironment: EnvironmentalMeasurement = {
   id: 'env_live_01',
   userId: initialUser.uid,
-  location: 'San Francisco Metro / Bay Area, CA',
-  aqi: 38,
+  location: 'Salem, Tamil Nadu, India',
+  aqi: 35,
   aqiCategory: 'Good',
-  pm25: 8.4,
-  uvIndex: 4.8,
+  pm25: 7.8,
+  uvIndex: 5.2,
   pollenLevel: 'Moderate',
-  temperatureC: 19.5,
-  humidity: 58,
+  temperatureC: 28.5,
+  humidity: 62,
   timestamp: '2026-10-11T08:35:00Z',
-  healthAdvisory: 'Air quality is satisfactory. Atmospheric conditions are favorable for outdoor cardiovascular activity. Moderate tree pollen detected; sensitive individuals should consider protective sunglasses.',
+  healthAdvisory: 'Air quality in Salem, Tamil Nadu is favorable near the Shevaroy Hills corridors. Conditions are optimal for morning cardiovascular workouts with moderate pollen dispersion.',
 };
 
 const initialInsights: AIInsight[] = [
@@ -687,6 +691,70 @@ const initialAlerts: EmergencyAlert[] = [
     shownAt: '2026-10-05T18:22:10Z',
     confirmedAt: '2026-10-05T18:24:05Z',
     actionResult: 'User tapped [I\'m Safe]. User noted: Sensor band was loose during sauna recovery.',
+    deliveryStatus: 'ACKNOWLEDGED',
+    contactsNotified: ['Raj Sharma', 'Dr. Sarah Mitchell, MD'],
+  },
+];
+
+const initialEmergencyContacts: EmergencyContact[] = [
+  {
+    id: 'contact_01',
+    userId: initialUser.uid,
+    name: 'Raj Sharma',
+    relationship: 'Parent / Primary Caregiver',
+    phone: '+1 (555) 987-6543',
+    email: 'raj.sharma.parent@example.com',
+    notifyOnSos: true,
+    notifyOnCriticalAlert: true,
+  },
+  {
+    id: 'contact_02',
+    userId: initialUser.uid,
+    name: 'Dr. Sarah Mitchell, MD',
+    relationship: 'Primary Care Physician',
+    phone: '+1 (555) 321-7654',
+    email: 'dr.mitchell@pacifichealth.org',
+    notifyOnSos: true,
+    notifyOnCriticalAlert: true,
+  },
+];
+
+const initialHealthAlertRules: HealthAlertRule[] = [
+  {
+    id: 'rule_01',
+    userId: initialUser.uid,
+    metric: 'heart_rate',
+    condition: 'above',
+    threshold: 140,
+    enabled: true,
+    severity: 'CRITICAL',
+  },
+  {
+    id: 'rule_02',
+    userId: initialUser.uid,
+    metric: 'heart_rate',
+    condition: 'below',
+    threshold: 42,
+    enabled: true,
+    severity: 'CRITICAL',
+  },
+  {
+    id: 'rule_03',
+    userId: initialUser.uid,
+    metric: 'blood_oxygen',
+    condition: 'below',
+    threshold: 91,
+    enabled: true,
+    severity: 'CRITICAL',
+  },
+  {
+    id: 'rule_04',
+    userId: initialUser.uid,
+    metric: 'systolic_bp',
+    condition: 'above',
+    threshold: 170,
+    enabled: true,
+    severity: 'WARNING',
   },
 ];
 
@@ -757,6 +825,8 @@ class LifeSphereStorageService {
   private plan: PersonalizedPlan = initialPlan;
   private alerts: EmergencyAlert[] = initialAlerts;
   private auditLogs: AuditLog[] = initialAuditLogs;
+  private emergencyContacts: EmergencyContact[] = initialEmergencyContacts;
+  private healthAlertRules: HealthAlertRule[] = initialHealthAlertRules;
   private lastSync: string = new Date().toISOString();
   private isOffline: boolean = false;
   private listeners: Set<() => void> = new Set();
@@ -810,6 +880,12 @@ class LifeSphereStorageService {
       const al = localStorage.getItem(STORAGE_KEYS.AUDIT_LOGS);
       if (al) this.auditLogs = JSON.parse(al);
 
+      const cont = localStorage.getItem(STORAGE_KEYS.CONTACTS);
+      if (cont) this.emergencyContacts = JSON.parse(cont);
+
+      const rules = localStorage.getItem(STORAGE_KEYS.RULES);
+      if (rules) this.healthAlertRules = JSON.parse(rules);
+
       const ls = localStorage.getItem(STORAGE_KEYS.LAST_SYNC);
       if (ls) this.lastSync = ls;
 
@@ -837,6 +913,8 @@ class LifeSphereStorageService {
       localStorage.setItem(STORAGE_KEYS.PLAN, JSON.stringify(this.plan));
       localStorage.setItem(STORAGE_KEYS.ALERTS, JSON.stringify(this.alerts));
       localStorage.setItem(STORAGE_KEYS.AUDIT_LOGS, JSON.stringify(this.auditLogs));
+      localStorage.setItem(STORAGE_KEYS.CONTACTS, JSON.stringify(this.emergencyContacts));
+      localStorage.setItem(STORAGE_KEYS.RULES, JSON.stringify(this.healthAlertRules));
       localStorage.setItem(STORAGE_KEYS.LAST_SYNC, this.lastSync);
       localStorage.setItem(STORAGE_KEYS.IS_OFFLINE, String(this.isOffline));
     } catch (err) {
@@ -1309,6 +1387,71 @@ class LifeSphereStorageService {
         : a
     );
     this.logAction('EMERGENCY_CANCELLED', 'emergency_alerts', alertId, 'User cancelled alert modal');
+    this.saveToStorage();
+  }
+
+  public getEmergencyContacts(): EmergencyContact[] {
+    return this.emergencyContacts;
+  }
+
+  public addEmergencyContact(contact: Omit<EmergencyContact, 'id' | 'userId'>): void {
+    const newContact: EmergencyContact = {
+      ...contact,
+      id: `contact_${Date.now()}`,
+      userId: this.user.uid,
+    };
+    this.emergencyContacts = [...this.emergencyContacts, newContact];
+    this.logAction('CONTACT_ADDED', 'emergency_contacts', newContact.id, `Added emergency contact: ${newContact.name}`);
+    this.saveToStorage();
+  }
+
+  public deleteEmergencyContact(id: string): void {
+    this.emergencyContacts = this.emergencyContacts.filter((c) => c.id !== id);
+    this.logAction('CONTACT_DELETED', 'emergency_contacts', id, 'Deleted emergency contact');
+    this.saveToStorage();
+  }
+
+  public getHealthAlertRules(): HealthAlertRule[] {
+    return this.healthAlertRules;
+  }
+
+  public updateHealthAlertRule(id: string, updates: Partial<HealthAlertRule>): void {
+    this.healthAlertRules = this.healthAlertRules.map((r) => (r.id === id ? { ...r, ...updates } : r));
+    this.logAction('RULE_UPDATED', 'health_alert_rules', id, 'Updated health alert rule threshold/status');
+    this.saveToStorage();
+  }
+
+  public triggerManualSos(reason?: string): EmergencyAlert {
+    const newAlert: EmergencyAlert = {
+      alertId: `alt_sos_${Date.now()}`,
+      userId: this.user.uid,
+      trigger: reason || 'Manual User SOS Trigger (Emergency Help Requested)',
+      evidence: 'User manually activated emergency SOS button. Immediate geolocation and biometric telemetry packaged for dispatch.',
+      uncertainty: 'None (Explicit manual user trigger).',
+      status: 'ACTIVE',
+      createdAt: new Date().toISOString(),
+      shownAt: new Date().toISOString(),
+      deliveryStatus: 'PENDING',
+      contactsNotified: this.emergencyContacts.map((c) => c.name),
+    };
+    this.alerts = [newAlert, ...this.alerts];
+    this.logAction('MANUAL_SOS_TRIGGERED', 'emergency_alerts', newAlert.alertId, 'Manual SOS panic button activated by user');
+    this.touchSync();
+    this.saveToStorage();
+    return newAlert;
+  }
+
+  public acknowledgeDelivery(alertId: string): void {
+    this.alerts = this.alerts.map((a) =>
+      a.alertId === alertId
+        ? {
+            ...a,
+            deliveryStatus: 'ACKNOWLEDGED',
+            actionResult: (a.actionResult || '') + ' Push notifications delivered and acknowledged by registered emergency contacts.',
+          }
+        : a
+    );
+    this.logAction('DELIVERY_ACKNOWLEDGED', 'emergency_alerts', alertId, 'Emergency push notification delivery acknowledged by contacts');
     this.saveToStorage();
   }
 

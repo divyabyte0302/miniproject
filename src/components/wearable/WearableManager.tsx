@@ -26,6 +26,7 @@ import {
   Flame,
   X,
   Droplets,
+  Download,
 } from 'lucide-react';
 import { storage } from '../../services/storage';
 import { wearableService, BluetoothPacketLog } from '../../services/wearableService';
@@ -35,6 +36,8 @@ import {
   FirebaseSyncState,
 } from '../../services/firebase';
 import { ConnectedDevice, WearableDeviceCategory, WearableBrand } from '../../types';
+import { DevicePairingGuide } from './DevicePairingGuide';
+import { ConnectivityHeatmap } from './ConnectivityHeatmap';
 
 export const WearableManager: React.FC = () => {
   const [devices, setDevices] = React.useState<ConnectedDevice[]>(storage.getDevices());
@@ -162,6 +165,40 @@ export const WearableManager: React.FC = () => {
     }
   };
 
+  const handleExportCsv = () => {
+    try {
+      const packets = wearableService.getRecentPackets();
+      let csvContent = 'data:text/csv;charset=utf-8,';
+      csvContent += 'Timestamp,DeviceName,Metric,Value,Unit,GATTService,FirestoreStatus\n';
+
+      packets.forEach((p) => {
+        const row = [
+          `"${p.timestamp}"`,
+          `"${p.deviceName}"`,
+          `"${p.metric}"`,
+          p.value,
+          `"${p.unit}"`,
+          `"${p.gattService}"`,
+          `"${p.firestoreStatus}"`,
+        ].join(',');
+        csvContent += row + '\n';
+      });
+
+      const encodedUri = encodeURI(csvContent);
+      const link = document.createElement('a');
+      link.setAttribute('href', encodedUri);
+      link.setAttribute('download', `lifesphere_wearable_telemetry_${new Date().toISOString().split('T')[0]}.csv`);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+
+      setSyncFeedback('Successfully exported raw wearable telemetry logs as CSV for external analysis.');
+      setTimeout(() => setSyncFeedback(null), 4000);
+    } catch (err: any) {
+      setSyncFeedback(`CSV Export error: ${err?.message || 'Failed to export CSV'}`);
+    }
+  };
+
   const handlePairPreset = (preset: {
     name: string;
     brand: WearableBrand;
@@ -271,6 +308,15 @@ export const WearableManager: React.FC = () => {
             >
               <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? 'animate-spin' : ''}`} />
               {isSyncing ? 'Syncing...' : 'Sync All Telemetry'}
+            </button>
+
+            <button
+              onClick={handleExportCsv}
+              className="px-4 py-2.5 bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold rounded-xl text-xs flex items-center justify-center gap-2 transition-all shadow-md shadow-cyan-500/20 active:scale-95"
+              title="Download raw health logs as CSV for external analysis"
+            >
+              <Download className="w-4 h-4" />
+              <span>Export CSV Data</span>
             </button>
 
             <button
@@ -924,6 +970,12 @@ export const WearableManager: React.FC = () => {
           </div>
         </div>
       )}
+
+      {/* Smartwatch & Fitness Tracker Pairing Guide */}
+      <DevicePairingGuide />
+
+      {/* Connectivity Heatmap (Past 7 Days Sync Frequency & Duration) */}
+      <ConnectivityHeatmap devices={devices} />
     </div>
   );
 };

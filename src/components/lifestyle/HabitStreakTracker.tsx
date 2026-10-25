@@ -25,7 +25,7 @@ import { storage } from '../../services/storage';
 export interface HabitItem {
   id: string;
   title: string;
-  category: 'MEDICATION' | 'HYDRATION' | 'ACTIVITY' | 'SLEEP' | 'ENVIRONMENT';
+  category: string;
   icon: string;
   completed: boolean;
   streakDays: number;
@@ -68,7 +68,6 @@ export const HabitStreakTracker: React.FC<{ className?: string }> = ({ className
   const [longestStreak, setLongestStreak] = React.useState<number>(19);
   const [freezeShields, setFreezeShields] = React.useState<number>(1);
   const [celebrationMsg, setCelebrationMsg] = React.useState<string | null>(null);
-
   // Daily Habits
   const [habits, setHabits] = React.useState<HabitItem[]>([
     {
@@ -92,7 +91,7 @@ export const HabitStreakTracker: React.FC<{ className?: string }> = ({ className
     {
       id: 'h_move',
       title: '30+ Min Aerobic Workout or 8,000 Steps',
-      category: 'ACTIVITY',
+      category: 'FITNESS',
       icon: 'activity',
       completed: true,
       streakDays: 15,
@@ -101,7 +100,7 @@ export const HabitStreakTracker: React.FC<{ className?: string }> = ({ className
     {
       id: 'h_sleep',
       title: 'Circadian Hygiene & Blue Light Cutoff',
-      category: 'SLEEP',
+      category: 'MINDFULNESS',
       icon: 'moon',
       completed: false,
       streakDays: 9,
@@ -117,6 +116,19 @@ export const HabitStreakTracker: React.FC<{ className?: string }> = ({ className
       xpReward: 25,
     },
   ]);
+
+  const [selectedCategoryFilter, setSelectedCategoryFilter] = React.useState<string>('ALL');
+  const availableCategories = ['ALL', 'FITNESS', 'NUTRITION', 'MINDFULNESS', 'MEDICATION', 'HYDRATION', 'ENVIRONMENT'];
+
+  const handleUpdateCategory = (id: string, newCategory: string) => {
+    const updated = habits.map((h) => (h.id === id ? { ...h, category: newCategory } : h));
+    setHabits(updated);
+    saveStreakState(currentStreak, updated);
+  };
+
+  const filteredHabits = habits.filter(
+    (h) => selectedCategoryFilter === 'ALL' || h.category.toUpperCase() === selectedCategoryFilter.toUpperCase()
+  );
 
   // 7-Day History
   const [weekHistory, setWeekHistory] = React.useState<DayProgress[]>([
@@ -402,7 +414,7 @@ export const HabitStreakTracker: React.FC<{ className?: string }> = ({ className
 
       {/* 3. Daily Preventive Habits Interactive Checklist */}
       <div className="p-6 space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h3 className="text-sm font-bold text-white flex items-center gap-2">
               <Zap className="w-4 h-4 text-emerald-400" />
@@ -420,8 +432,25 @@ export const HabitStreakTracker: React.FC<{ className?: string }> = ({ className
           </div>
         </div>
 
+        {/* Category Filter Toggle Pills */}
+        <div className="flex flex-wrap items-center gap-1.5 pt-1">
+          {availableCategories.map((cat) => (
+            <button
+              key={cat}
+              onClick={() => setSelectedCategoryFilter(cat)}
+              className={`px-3 py-1 text-xs font-bold rounded-xl transition-all ${
+                selectedCategoryFilter === cat
+                  ? 'bg-emerald-500 text-slate-950 shadow'
+                  : 'bg-slate-950 text-slate-400 hover:text-white border border-slate-800'
+              }`}
+            >
+              {cat.charAt(0) + cat.slice(1).toLowerCase()}
+            </button>
+          ))}
+        </div>
+
         <div className="space-y-2.5">
-          {habits.map((habit) => {
+          {filteredHabits.map((habit) => {
             const isCompleted = habit.completed;
 
             return (
@@ -455,9 +484,25 @@ export const HabitStreakTracker: React.FC<{ className?: string }> = ({ className
                       >
                         {habit.title}
                       </span>
-                      <span className="px-1.5 py-0.2 rounded text-[9px] font-bold uppercase bg-slate-800 text-slate-400 font-mono">
-                        {habit.category}
-                      </span>
+                      <select
+                        value={habit.category}
+                        onChange={(e) => {
+                          e.stopPropagation();
+                          handleUpdateCategory(habit.id, e.target.value);
+                        }}
+                        onClick={(e) => e.stopPropagation()}
+                        className="bg-slate-900 border border-slate-700 text-slate-300 text-[9px] font-bold uppercase rounded px-1.5 py-0.5 outline-none font-mono cursor-pointer"
+                        title="Change category tag"
+                      >
+                        <option value="FITNESS">Fitness</option>
+                        <option value="NUTRITION">Nutrition</option>
+                        <option value="MINDFULNESS">Mindfulness</option>
+                        <option value="MEDICATION">Medication</option>
+                        <option value="HYDRATION">Hydration</option>
+                        <option value="ENVIRONMENT">Environment</option>
+                        <option value="ACTIVITY">Activity</option>
+                        <option value="SLEEP">Sleep</option>
+                      </select>
                     </div>
                     <p className="text-[11px] text-slate-400 mt-0.5 flex items-center gap-2">
                       <span className="text-amber-400 font-mono flex items-center gap-1 font-semibold">

@@ -225,6 +225,27 @@ export interface PersonalizedPlan {
   cautionaryNotes: string[];
 }
 
+export interface EmergencyContact {
+  id: string;
+  userId: string;
+  name: string;
+  relationship: string;
+  phone: string;
+  email: string;
+  notifyOnSos: boolean;
+  notifyOnCriticalAlert: boolean;
+}
+
+export interface HealthAlertRule {
+  id: string;
+  userId: string;
+  metric: 'heart_rate' | 'blood_oxygen' | 'systolic_bp' | 'diastolic_bp' | 'fall_detected';
+  condition: 'above' | 'below' | 'equals';
+  threshold: number;
+  enabled: boolean;
+  severity: 'CRITICAL' | 'WARNING';
+}
+
 export interface EmergencyAlert {
   alertId: string;
   userId: string;
@@ -237,6 +258,8 @@ export interface EmergencyAlert {
   confirmedAt?: string;
   cancelledAt?: string;
   actionResult?: string;
+  deliveryStatus?: 'PENDING' | 'DELIVERED' | 'ACKNOWLEDGED';
+  contactsNotified?: string[];
 }
 
 export interface AuditLog {
