@@ -39,6 +39,9 @@ import {
   Locate,
   Crosshair,
   HelpCircle,
+  Calendar,
+  Bell,
+  X,
 } from 'lucide-react';
 import {
   SatelliteRoutingService,
@@ -47,6 +50,12 @@ import {
   SatelliteSignal,
   PollutionHotspot,
 } from '../../services/satelliteRoutingService';
+import { TripSchedulerModal } from './TripSchedulerModal';
+import {
+  ScheduledTrip,
+  getScheduledTrips,
+  checkUpcomingScheduledTrips,
+} from '../../services/tripSchedulerService';
 
 const GOOGLE_MAPS_API_KEY =
   import.meta.env.VITE_GOOGLE_MAPS_API_KEY || 'AIzaSyA4oo7fI-UZG4AembyHFmU_wsi0_4A22Io';
@@ -103,6 +112,74 @@ const PolylineOverlay: React.FC<PolylineOverlayProps> = ({
       polyline.setMap(null);
     };
   }, [map, path, strokeColor, strokeOpacity, strokeWeight, isDashed]);
+
+  return null;
+};
+
+/**
+ * DirectionsOverlay using google.maps.DirectionsService & DirectionsRenderer
+ * for real road path rendering (matching Google Maps driving/cycling/walking routes).
+ */
+interface DirectionsOverlayProps {
+  origin: { lat: number; lng: number };
+  destination: { lat: number; lng: number };
+  travelMode: 'DRIVING' | 'CYCLING' | 'WALKING';
+}
+
+const DirectionsOverlay: React.FC<DirectionsOverlayProps> = ({
+  origin,
+  destination,
+  travelMode,
+}) => {
+  const map = useMap();
+  const [directionsRenderer, setDirectionsRenderer] = React.useState<any>(null);
+
+  React.useEffect(() => {
+    if (!map || typeof google === 'undefined' || !google.maps) return;
+
+    const renderer = new google.maps.DirectionsRenderer({
+      map,
+      suppressMarkers: true,
+      polylineOptions: {
+        strokeColor: '#2563EB',
+        strokeWeight: 6,
+        strokeOpacity: 0.9,
+      },
+    });
+
+    setDirectionsRenderer(renderer);
+
+    return () => {
+      renderer.setMap(null);
+    };
+  }, [map]);
+
+  React.useEffect(() => {
+    if (!directionsRenderer || !map || typeof google === 'undefined' || !google.maps) return;
+
+    const directionsService = new google.maps.DirectionsService();
+    const gMode =
+      travelMode === 'CYCLING'
+        ? google.maps.TravelMode.BICYCLING
+        : travelMode === 'WALKING'
+        ? google.maps.TravelMode.WALKING
+        : google.maps.TravelMode.DRIVING;
+
+    directionsService.route(
+      {
+        origin,
+        destination,
+        travelMode: gMode,
+      },
+      (result: any, status: any) => {
+        if (status === google.maps.DirectionsStatus.OK && result) {
+          directionsRenderer.setDirections(result);
+        } else {
+          directionsRenderer.setDirections({ routes: [] });
+        }
+      }
+    );
+  }, [directionsRenderer, origin.lat, origin.lng, destination.lat, destination.lng, travelMode, map]);
 
   return null;
 };
@@ -250,7 +327,12 @@ export const SafestRouteMap: React.FC = () => {
   const [locationError, setLocationError] = React.useState<string | null>(null);
   const [usingLiveLocation, setUsingLiveLocation] = React.useState(false);
 
-  // 2. User-Toggleable Route Preferences: 'Lowest Pollution' | 'Minimal Noise' | 'Fastest Traffic'
+  // 2. User Pathing Refinement Criteria Toggles
+  const [avoidHighPollution, setAvoidHighPollution] = React.useState(true);
+  const [minimizeNoise, setMinimizeNoise] = React.useState(true);
+  const [avoidSteepIncline, setAvoidSteepIncline] = React.useState(false);
+
+  // Route Prioritization Preset
   const [routePreference, setRoutePreference] = React.useState<'Lowest Pollution' | 'Minimal Noise' | 'Fastest Traffic'>('Lowest Pollution');
 
   // 3. Map Overlay Controls: 'AQI' | 'TRAFFIC' | 'NOISE'
@@ -259,6 +341,45 @@ export const SafestRouteMap: React.FC = () => {
   // Live Navigation Simulation state
   const [isNavigating, setIsNavigating] = React.useState(false);
   const [navStepIndex, setNavStepIndex] = React.useState(0);
+
+  // Future Clean-Air Trip Scheduling & Local Notification Reminders
+  const [isSchedulerOpen, setIsSchedulerOpen] = React.useState(false);
+  const [activeTripReminder, setActiveTripReminder] = React.useState<ScheduledTrip | null>(null);
+  const [scheduledTripsCount, setScheduledTripsCount] = React.useState<number>(() => getScheduledTrips().length);
+
+  // Background evaluation interval for upcoming scheduled trips (checks every 8s)
+  React.useEffect(() => {
+    checkUpcomingScheduledTrips();
+    const interval = setInterval(() => {
+      checkUpcomingScheduledTrips();
+    }, 8000);
+    return () => clearInterval(interval);
+  }, []);
+
+  // Listen for scheduled trip reminder triggers and storage changes
+  React.useEffect(() => {
+    const handleReminderTriggered = (e: any) => {
+      if (e.detail?.trip) {
+        setActiveTripReminder(e.detail.trip);
+      }
+    };
+
+    const handleTripsChanged = (e: any) => {
+      if (e.detail) {
+        setScheduledTripsCount(e.detail.length);
+      } else {
+        setScheduledTripsCount(getScheduledTrips().length);
+      }
+    };
+
+    window.addEventListener('lifesphere_trip_reminder_triggered', handleReminderTriggered);
+    window.addEventListener('lifesphere_trips_updated', handleTripsChanged);
+
+    return () => {
+      window.removeEventListener('lifesphere_trip_reminder_triggered', handleReminderTriggered);
+      window.removeEventListener('lifesphere_trips_updated', handleTripsChanged);
+    };
+  }, []);
 
   // Custom GPS Location Input state
   const [customLatInput, setCustomLatInput] = React.useState('11.6558');
@@ -331,15 +452,43 @@ export const SafestRouteMap: React.FC = () => {
   const handleGenerateCustomRoute = (e: React.FormEvent) => {
     e.preventDefault();
     if (!customDestInput.trim()) return;
-    const orig = customOriginInput.trim() || 'Custom Origin Location';
+    const orig = customOriginInput.trim() || 'Salem Junction Station';
     const dest = customDestInput.trim();
 
-    const newSc = SatelliteRoutingService.generateCustomScenario(dest, orig);
-    setCustomScenarios((prev) => [newSc, ...prev]);
-    setActiveScenario(newSc);
-    setSelectedRouteId(newSc.routes[0].id);
-    setIsNavigating(false);
-    setNavStepIndex(0);
+    if (typeof google !== 'undefined' && google.maps && google.maps.Geocoder) {
+      const geocoder = new google.maps.Geocoder();
+      geocoder.geocode({ address: dest }, (results: any, status: any) => {
+        let destLat: number | undefined;
+        let destLng: number | undefined;
+        if (status === 'OK' && results && results[0]) {
+          destLat = results[0].geometry.location.lat();
+          destLng = results[0].geometry.location.lng();
+        }
+
+        geocoder.geocode({ address: orig }, (origResults: any, origStatus: any) => {
+          let origLat: number | undefined;
+          let origLng: number | undefined;
+          if (origStatus === 'OK' && origResults && origResults[0]) {
+            origLat = origResults[0].geometry.location.lat();
+            origLng = origResults[0].geometry.location.lng();
+          }
+
+          const newSc = SatelliteRoutingService.generateCustomScenario(dest, orig, origLat, origLng, destLat, destLng);
+          setCustomScenarios((prev) => [newSc, ...prev]);
+          setActiveScenario(newSc);
+          setSelectedRouteId(newSc.routes[0].id);
+          setIsNavigating(false);
+          setNavStepIndex(0);
+        });
+      });
+    } else {
+      const newSc = SatelliteRoutingService.generateCustomScenario(dest, orig);
+      setCustomScenarios((prev) => [newSc, ...prev]);
+      setActiveScenario(newSc);
+      setSelectedRouteId(newSc.routes[0].id);
+      setIsNavigating(false);
+      setNavStepIndex(0);
+    }
   };
 
   const handleManualFallbackSubmit = (e: React.FormEvent) => {
@@ -354,6 +503,31 @@ export const SafestRouteMap: React.FC = () => {
     setIsNavigating(false);
     setNavStepIndex(0);
     setLocationError(null);
+  };
+
+  // Launch and navigate a scheduled trip directly from a reminder or trip list
+  const handleSelectScheduledRoute = (trip: ScheduledTrip) => {
+    const sc = SatelliteRoutingService.generateCustomScenario(
+      trip.destinationName,
+      trip.originName,
+      trip.originCoords.lat,
+      trip.originCoords.lng
+    );
+    setCustomScenarios((prev) => [sc, ...prev]);
+    setActiveScenario(sc);
+    setSelectedRouteId(sc.routes[0].id);
+    setCustomOriginInput(trip.originName);
+    setCustomDestInput(trip.destinationName);
+    setTransitMode(
+      trip.transitMode === 'CAR' ? 'DRIVING' : trip.transitMode === 'BIKE' ? 'CYCLING' : 'WALKING'
+    );
+    setRoutePreference(trip.routePreference);
+    setAvoidHighPollution(trip.avoidHighPollution);
+    setMinimizeNoise(trip.minimizeNoise);
+    setAvoidSteepIncline(trip.avoidSteepIncline);
+    setIsNavigating(false);
+    setNavStepIndex(0);
+    setActiveTripReminder(null);
   };
 
   // Active chosen route
@@ -445,20 +619,79 @@ export const SafestRouteMap: React.FC = () => {
 
   const currentWaypoint = activeRoute.waypoints[navStepIndex] || activeRoute.waypoints[0];
 
-  // Route preference scoring
-  const getPreferenceBadge = (route: CleanRouteComparison) => {
-    if (routePreference === 'Lowest Pollution' && route.avgAqi < 50) {
-      return { text: '⭐ BEST LOW POLLUTION', bg: 'bg-emerald-500 text-slate-950' };
+  // Route matching and scoring algorithm
+  const getRouteMatchScore = React.useCallback(
+    (route: CleanRouteComparison) => {
+      let score = 100;
+      if (avoidHighPollution) {
+        score -= route.avgAqi * 0.45;
+        if (route.dustIndex === 'HIGH') score -= 20;
+      }
+      if (minimizeNoise) {
+        score -= (route.avgNoiseDb || 45) * 0.4;
+      }
+      if (avoidSteepIncline) {
+        score -= (route.maxInclinePct || 2.5) * 9;
+        score -= (route.elevationGainM || 30) * 0.15;
+      }
+      if (routePreference === 'Fastest Traffic') {
+        score -= route.durationMin * 1.2;
+      }
+      return score;
+    },
+    [avoidHighPollution, minimizeNoise, avoidSteepIncline, routePreference]
+  );
+
+  // Auto-switch to highest scoring route when criteria toggles change
+  React.useEffect(() => {
+    if (!activeScenario.routes.length) return;
+    const scores = activeScenario.routes.map((r) => ({
+      id: r.id,
+      score: getRouteMatchScore(r),
+    }));
+    scores.sort((a, b) => b.score - a.score);
+    if (scores[0] && scores[0].id !== selectedRouteId) {
+      setSelectedRouteId(scores[0].id);
+      setIsNavigating(false);
+      setNavStepIndex(0);
     }
-    if (routePreference === 'Minimal Noise' && route.avgAqi < 60) {
-      return { text: '🔇 MINIMAL NOISE BYPASS', bg: 'bg-cyan-500 text-slate-950' };
+  }, [avoidHighPollution, minimizeNoise, avoidSteepIncline, routePreference, activeScenario.id, getRouteMatchScore]);
+
+  // Route preference badges
+  const getPreferenceBadges = (route: CleanRouteComparison) => {
+    const badges: { text: string; bg: string }[] = [];
+
+    const scores = activeScenario.routes.map((r) => ({ id: r.id, score: getRouteMatchScore(r) }));
+    scores.sort((a, b) => b.score - a.score);
+    if (scores[0]?.id === route.id) {
+      badges.push({ text: '⭐ BEST CRITERIA MATCH', bg: 'bg-emerald-500 text-slate-950 font-black' });
     }
-    if (routePreference === 'Fastest Traffic' && route.durationMin <= 25) {
-      return { text: '⚡ FASTEST CLEAR TRAFFIC', bg: 'bg-amber-500 text-slate-950' };
+
+    if (avoidHighPollution) {
+      if (route.avgAqi <= 40) {
+        badges.push({ text: '🛡️ CLEAN AIR (<40 AQI)', bg: 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' });
+      } else if (route.avgAqi > 100) {
+        badges.push({ text: '⚠️ HIGH POLLUTION', bg: 'bg-rose-500/20 text-rose-300 border border-rose-500/30' });
+      }
     }
-    return route.isSafestCleanRoute
-      ? { text: '⭐ RECOMMENDED ROUTE', bg: 'bg-emerald-500 text-slate-950' }
-      : null;
+
+    if (minimizeNoise) {
+      if ((route.avgNoiseDb || 45) <= 42) {
+        badges.push({ text: '🔇 QUIET (<42 dB)', bg: 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/30' });
+      } else if ((route.avgNoiseDb || 45) >= 70) {
+        badges.push({ text: '⚠️ LOUD TRAFFIC', bg: 'bg-purple-500/20 text-purple-300 border border-purple-500/30' });
+      }
+    }
+
+    if (avoidSteepIncline) {
+      if ((route.maxInclinePct || 2.5) <= 2.0) {
+        badges.push({ text: '⛰️ GENTLE INCLINE (≤2%)', bg: 'bg-teal-500/20 text-teal-300 border border-teal-500/30' });
+      } else if ((route.maxInclinePct || 2.5) >= 5.0) {
+        badges.push({ text: '⚠️ STEEP SLOPE (≥5%)', bg: 'bg-amber-500/20 text-amber-300 border border-amber-500/30' });
+      }
+    }
+
+    return badges;
   };
 
   return (
@@ -499,6 +732,19 @@ export const SafestRouteMap: React.FC = () => {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <button
+              onClick={() => setIsSchedulerOpen(true)}
+              className="px-4 py-2.5 bg-gradient-to-r from-cyan-500 to-emerald-500 hover:from-cyan-400 hover:to-emerald-400 text-slate-950 font-extrabold rounded-xl text-xs flex items-center gap-2 transition-all shadow-md shadow-cyan-500/20 active:scale-95"
+            >
+              <Calendar className="w-4 h-4" />
+              <span>Schedule Future Trip</span>
+              {scheduledTripsCount > 0 && (
+                <span className="bg-slate-950 text-cyan-300 text-[10px] px-1.5 py-0.2 rounded-full font-mono font-bold">
+                  {scheduledTripsCount}
+                </span>
+              )}
+            </button>
+
             <button
               onClick={requestLiveLocation}
               disabled={isLocating}
@@ -556,41 +802,7 @@ export const SafestRouteMap: React.FC = () => {
               </div>
             </form>
 
-            <div className="pt-2 border-t border-amber-500/20">
-              <span className="text-[10px] font-bold text-slate-300 uppercase font-mono block mb-1.5">
-                Quick Start Location Presets:
-              </span>
-              <div className="flex flex-wrap gap-2">
-                <button
-                  onClick={() => applyLiveLocationPin(11.6558, 78.1381, 'Salem Junction Station')}
-                  className="px-3 py-1.5 bg-emerald-500 text-slate-950 font-bold rounded-lg text-xs hover:bg-emerald-400 transition-all shadow-md flex items-center gap-1.5"
-                >
-                  <Locate className="w-3.5 h-3.5" />
-                  <span>📍 Salem Junction</span>
-                </button>
 
-                <button
-                  onClick={() => applyLiveLocationPin(11.6720, 78.1520, 'Hasthampatti Square')}
-                  className="px-3 py-1.5 bg-slate-800 text-cyan-300 hover:bg-slate-700 font-bold rounded-lg text-xs transition-colors border border-slate-700 flex items-center gap-1.5"
-                >
-                  <span>📍 Hasthampatti</span>
-                </button>
-
-                <button
-                  onClick={() => applyLiveLocationPin(11.6680, 78.1450, 'Fairlands Central')}
-                  className="px-3 py-1.5 bg-slate-800 text-cyan-300 hover:bg-slate-700 font-bold rounded-lg text-xs transition-colors border border-slate-700 flex items-center gap-1.5"
-                >
-                  <span>📍 Fairlands</span>
-                </button>
-
-                <button
-                  onClick={() => applyLiveLocationPin(11.7240, 78.1780, 'Shevaroy Foothills')}
-                  className="px-3 py-1.5 bg-slate-800 text-cyan-300 hover:bg-slate-700 font-bold rounded-lg text-xs transition-colors border border-slate-700 flex items-center gap-1.5"
-                >
-                  <span>📍 Shevaroy Foothills</span>
-                </button>
-              </div>
-            </div>
 
             {/* Custom Lat/Lng Form */}
             <form
@@ -647,45 +859,133 @@ export const SafestRouteMap: React.FC = () => {
         )}
       </div>
 
+      {/* Active Scheduled Trip Departure Reminder Notification Banner */}
+      {activeTripReminder && (
+        <div className="p-4 sm:p-5 bg-gradient-to-r from-cyan-950/90 via-slate-900/95 to-slate-900/95 border-2 border-cyan-400/80 rounded-2xl shadow-2xl shadow-cyan-500/10 animate-in slide-in-from-top-3 space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-2xl bg-cyan-500/30 border border-cyan-400 flex items-center justify-center text-cyan-300 shrink-0 animate-bounce">
+                <Bell className="w-5 h-5" />
+              </div>
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-black uppercase tracking-wider text-cyan-300">
+                    Clean-Air Departure Window Reminder
+                  </span>
+                  <span className="text-[10px] bg-cyan-400 text-slate-950 font-black px-2 py-0.2 rounded-full font-mono">
+                    SCHEDULED TRIP DUE
+                  </span>
+                </div>
+                <h4 className="text-sm sm:text-base font-extrabold text-white mt-0.5">
+                  {activeTripReminder.transitMode === 'CAR' ? '🚗' : activeTripReminder.transitMode === 'BIKE' ? '🚴' : '🚶'}{' '}
+                  {activeTripReminder.originName} ➔ {activeTripReminder.destinationName}
+                </h4>
+                <div className="flex flex-wrap items-center gap-2 text-xs text-slate-300 mt-1">
+                  <span>
+                    Projected Air Quality:{' '}
+                    <strong style={{ color: activeTripReminder.projection.categoryColor }}>
+                      {activeTripReminder.projection.projectedAqi} AQI ({activeTripReminder.projection.category})
+                    </strong>
+                  </span>
+                  <span>•</span>
+                  <span>
+                    PM2.5: <strong className="text-white">{activeTripReminder.projection.projectedPm25} µg/m³</strong>
+                  </span>
+                  <span>•</span>
+                  <span>
+                    Weather: <strong className="text-white">{activeTripReminder.projection.weather.tempC}°C ({activeTripReminder.projection.weather.condition})</strong>
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 self-end sm:self-auto shrink-0">
+              <button
+                onClick={() => handleSelectScheduledRoute(activeTripReminder)}
+                className="px-4 py-2.5 bg-gradient-to-r from-cyan-500 to-emerald-500 hover:from-cyan-400 hover:to-emerald-400 text-slate-950 font-black rounded-xl text-xs flex items-center gap-1.5 transition-all shadow-md active:scale-95"
+              >
+                <Play className="w-3.5 h-3.5" />
+                <span>Navigate This Route Now</span>
+              </button>
+              <button
+                onClick={() => setActiveTripReminder(null)}
+                className="p-2 text-slate-400 hover:text-white hover:bg-slate-800 rounded-xl transition-colors"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+
+          <div className="text-[11px] text-cyan-200 bg-slate-950/80 p-2.5 rounded-xl border border-slate-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
+            <span className="flex items-center gap-1.5">
+              <span>💡</span>
+              <span>{activeTripReminder.projection.healthAdvisory}</span>
+            </span>
+            <span className="text-emerald-400 font-semibold shrink-0">
+              {activeTripReminder.projection.cleanestWindowRecommendation}
+            </span>
+          </div>
+        </div>
+      )}
+
       {/* Weather Conditions along Calculated Route Widget */}
-      <div className="p-4 bg-slate-900/90 rounded-2xl border border-slate-800 shadow-md flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
+      <div className="p-4 bg-slate-900/90 rounded-2xl border border-slate-800 shadow-md flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="flex items-start sm:items-center gap-3">
           <div className="w-11 h-11 rounded-xl bg-cyan-500/15 border border-cyan-500/30 text-cyan-400 flex items-center justify-center shrink-0">
             <Sun className="w-6 h-6 animate-spin-slow" />
           </div>
           <div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <span className="text-[10px] font-bold text-cyan-400 uppercase tracking-wider">
                 Predicted Route Weather Assessment
               </span>
               <span className="text-[10px] text-slate-400 font-mono">Real-time Satellite Atmosphere</span>
+              <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 font-bold">
+                {transitMode === 'WALKING' ? 'Pedestrian Advisory' : transitMode === 'CYCLING' ? 'Cycling Aerodynamics' : 'Vehicle Cabin Advisory'}
+              </span>
             </div>
             <h2 className="text-xs font-bold text-white mt-0.5">
-              Clear Skies & Gentle Breeze • Ideal Outdoor Conditions
+              Clear Skies & Gentle Breeze • Ideal Route Atmosphere
             </h2>
-            <p className="text-[11px] text-slate-300">
-              Low 12% precipitation probability along Shevaroy mountain corridor. Tailwinds aid rapid dispersal of ground particulate emissions.
+            <p className="text-[11px] text-slate-300 max-w-2xl leading-relaxed">
+              {transitMode === 'WALKING'
+                ? `Walking corridor has mild 12% precip risk and low road dust. Gentle slopes along ${activeRoute.name} ensure minimal cardiovascular strain.`
+                : transitMode === 'CYCLING'
+                ? `Cycling route benefits from 14 km/h tailwinds and flat ${activeRoute.maxInclinePct || 2.5}% gradient. Zero heavy dust plumes detected.`
+                : `Driving corridor clear of adverse storms. Tailwinds disperse ground emissions; cabin HEPA recirculate recommended on highway crossings.`}
             </p>
           </div>
         </div>
 
-        <div className="grid grid-cols-3 gap-3 text-center shrink-0 font-mono text-xs">
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-center shrink-0 font-mono text-xs">
           <div className="p-2 bg-slate-950 rounded-xl border border-slate-800">
-            <span className="text-[9px] text-slate-400 uppercase block">Temp</span>
+            <span className="text-[9px] text-slate-400 uppercase block font-sans">Temp</span>
             <span className="font-bold text-white flex items-center justify-center gap-1">
               <Thermometer className="w-3 h-3 text-amber-400" /> 28°C
             </span>
           </div>
           <div className="p-2 bg-slate-950 rounded-xl border border-slate-800">
-            <span className="text-[9px] text-slate-400 uppercase block">Precip</span>
+            <span className="text-[9px] text-slate-400 uppercase block font-sans">Precip</span>
             <span className="font-bold text-cyan-300 flex items-center justify-center gap-1">
               <CloudRain className="w-3 h-3 text-cyan-400" /> 12%
             </span>
           </div>
           <div className="p-2 bg-slate-950 rounded-xl border border-slate-800">
-            <span className="text-[9px] text-slate-400 uppercase block">Wind</span>
+            <span className="text-[9px] text-slate-400 uppercase block font-sans">Wind</span>
             <span className="font-bold text-emerald-300 flex items-center justify-center gap-1">
-              <Wind className="w-3 h-3 text-emerald-400" /> 14 km/h NE
+              <Wind className="w-3 h-3 text-emerald-400" /> 14 km/h
+            </span>
+          </div>
+          <div className="p-2 bg-slate-950 rounded-xl border border-slate-800">
+            <span className="text-[9px] text-slate-400 uppercase block font-sans">Humidity</span>
+            <span className="font-bold text-indigo-300 flex items-center justify-center gap-1">
+              54%
+            </span>
+          </div>
+          <div className="p-2 bg-slate-950 rounded-xl border border-slate-800">
+            <span className="text-[9px] text-slate-400 uppercase block font-sans">Dust Level</span>
+            <span className="font-bold text-teal-300 flex items-center justify-center gap-1">
+              {activeRoute.dustIndex || 'LOW'}
             </span>
           </div>
         </div>
@@ -849,33 +1149,138 @@ export const SafestRouteMap: React.FC = () => {
                 <Sparkles className="w-3.5 h-3.5" />
                 <span>Predict Atmosphere & Calculate Route</span>
               </button>
+
+              <div className="flex items-center justify-between text-[11px] pt-1">
+                <span className="text-slate-400">Planning travel for a future time?</span>
+                <button
+                  type="button"
+                  onClick={() => setIsSchedulerOpen(true)}
+                  className="text-cyan-400 hover:text-cyan-300 font-bold flex items-center gap-1 underline underline-offset-2"
+                >
+                  <Calendar className="w-3.5 h-3.5" />
+                  <span>Schedule Trip & Set Alert →</span>
+                </button>
+              </div>
             </form>
           </div>
 
-          {/* User-Toggleable Route Preferences Selector */}
-          <div className="p-4 bg-slate-900/90 rounded-2xl border border-slate-800 space-y-2.5">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
-              <Filter className="w-3.5 h-3.5 text-cyan-400" />
-              User Route Optimization Preferences
-            </span>
-            <div className="grid grid-cols-3 gap-2">
-              {(['Lowest Pollution', 'Minimal Noise', 'Fastest Traffic'] as const).map((pref) => (
-                <button
-                  key={pref}
-                  onClick={() => setRoutePreference(pref)}
-                  className={`py-2 px-2.5 rounded-xl text-[11px] font-bold text-center transition-all ${
-                    routePreference === pref
-                      ? 'bg-cyan-500 text-slate-950 shadow-md'
-                      : 'bg-slate-950 text-slate-400 hover:text-white border border-slate-800'
-                  }`}
-                >
-                  {pref}
-                </button>
-              ))}
+          {/* User-Toggleable Pathing Refinement Criteria & Route Preferences */}
+          <div className="p-4 bg-slate-900/90 rounded-2xl border border-slate-800 space-y-3.5">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-200 flex items-center gap-1.5">
+                <Filter className="w-3.5 h-3.5 text-cyan-400" />
+                Refined Pathing Criteria Toggles
+              </span>
+              <span className="text-[9px] font-mono text-cyan-400 bg-cyan-500/10 px-2 py-0.5 rounded">
+                Dynamic Routing
+              </span>
             </div>
-            <p className="text-[10px] text-slate-400 font-mono">
-              Prioritizing: <strong className="text-cyan-300">{routePreference}</strong> weighting model
-            </p>
+
+            {/* 3 Explicit Toggles: 'Avoid High Pollution', 'Minimize Noise', 'Avoid Steep Incline' */}
+            <div className="space-y-2">
+              <button
+                type="button"
+                onClick={() => setAvoidHighPollution(!avoidHighPollution)}
+                className={`w-full p-2.5 rounded-xl border text-left transition-all flex items-center justify-between ${
+                  avoidHighPollution
+                    ? 'bg-emerald-500/15 border-emerald-500/60 shadow-sm'
+                    : 'bg-slate-950 text-slate-400 border-slate-800 hover:border-slate-700'
+                }`}
+              >
+                <div className="flex items-center gap-2.5">
+                  <div className={`w-7 h-7 rounded-lg flex items-center justify-center ${avoidHighPollution ? 'bg-emerald-500 text-slate-950 font-black' : 'bg-slate-800 text-slate-400'}`}>
+                    <ShieldCheck className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <span className={`text-xs font-bold block ${avoidHighPollution ? 'text-white' : 'text-slate-300'}`}>
+                      Avoid High Pollution
+                    </span>
+                    <span className="text-[10px] text-slate-400 block font-sans">
+                      Bypass PM2.5, NO2 & industrial emission plumes
+                    </span>
+                  </div>
+                </div>
+                <span className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded ${avoidHighPollution ? 'bg-emerald-500 text-slate-950' : 'bg-slate-800 text-slate-400'}`}>
+                  {avoidHighPollution ? 'ACTIVE' : 'OFF'}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setMinimizeNoise(!minimizeNoise)}
+                className={`w-full p-2.5 rounded-xl border text-left transition-all flex items-center justify-between ${
+                  minimizeNoise
+                    ? 'bg-cyan-500/15 border-cyan-500/60 shadow-sm'
+                    : 'bg-slate-950 text-slate-400 border-slate-800 hover:border-slate-700'
+                }`}
+              >
+                <div className="flex items-center gap-2.5">
+                  <div className={`w-7 h-7 rounded-lg flex items-center justify-center ${minimizeNoise ? 'bg-cyan-500 text-slate-950 font-black' : 'bg-slate-800 text-slate-400'}`}>
+                    <Volume2 className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <span className={`text-xs font-bold block ${minimizeNoise ? 'text-white' : 'text-slate-300'}`}>
+                      Minimize Noise
+                    </span>
+                    <span className="text-[10px] text-slate-400 block font-sans">
+                      Route via quiet acoustic buffers (&lt;45 dB) avoiding highways
+                    </span>
+                  </div>
+                </div>
+                <span className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded ${minimizeNoise ? 'bg-cyan-500 text-slate-950' : 'bg-slate-800 text-slate-400'}`}>
+                  {minimizeNoise ? 'ACTIVE' : 'OFF'}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setAvoidSteepIncline(!avoidSteepIncline)}
+                className={`w-full p-2.5 rounded-xl border text-left transition-all flex items-center justify-between ${
+                  avoidSteepIncline
+                    ? 'bg-amber-500/15 border-amber-500/60 shadow-sm'
+                    : 'bg-slate-950 text-slate-400 border-slate-800 hover:border-slate-700'
+                }`}
+              >
+                <div className="flex items-center gap-2.5">
+                  <div className={`w-7 h-7 rounded-lg flex items-center justify-center ${avoidSteepIncline ? 'bg-amber-500 text-slate-950 font-black' : 'bg-slate-800 text-slate-400'}`}>
+                    <TrendingDown className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <span className={`text-xs font-bold block ${avoidSteepIncline ? 'text-white' : 'text-slate-300'}`}>
+                      Avoid Steep Incline
+                    </span>
+                    <span className="text-[10px] text-slate-400 block font-sans">
+                      Gentle gradient (&lt;2% grade) for cycling, walking & low strain
+                    </span>
+                  </div>
+                </div>
+                <span className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded ${avoidSteepIncline ? 'bg-amber-500 text-slate-950' : 'bg-slate-800 text-slate-400'}`}>
+                  {avoidSteepIncline ? 'ACTIVE' : 'OFF'}
+                </span>
+              </button>
+            </div>
+
+            {/* Prioritization Preset Buttons */}
+            <div className="pt-2 border-t border-slate-800/80 space-y-1.5">
+              <span className="text-[9px] font-bold uppercase tracking-wider text-slate-400 block font-mono">
+                Priority Focus Mode:
+              </span>
+              <div className="grid grid-cols-3 gap-2">
+                {(['Lowest Pollution', 'Minimal Noise', 'Fastest Traffic'] as const).map((pref) => (
+                  <button
+                    key={pref}
+                    onClick={() => setRoutePreference(pref)}
+                    className={`py-1.5 px-2 rounded-lg text-[10px] font-bold text-center transition-all ${
+                      routePreference === pref
+                        ? 'bg-cyan-500 text-slate-950 shadow-md'
+                        : 'bg-slate-950 text-slate-400 hover:text-white border border-slate-800'
+                    }`}
+                  >
+                    {pref}
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
 
           {/* Transit Mode Selector */}
@@ -984,7 +1389,7 @@ export const SafestRouteMap: React.FC = () => {
 
             {activeScenario.routes.map((route) => {
               const isSelected = selectedRouteId === route.id;
-              const badge = getPreferenceBadge(route);
+              const badges = getPreferenceBadges(route);
 
               return (
                 <div
@@ -1004,13 +1409,13 @@ export const SafestRouteMap: React.FC = () => {
                 >
                   <div className="flex items-start justify-between">
                     <div>
-                      <div className="flex flex-wrap items-center gap-1.5 mb-1">
-                        {badge && (
-                          <span className={`px-2 py-0.5 text-[9px] font-extrabold uppercase rounded ${badge.bg}`}>
-                            {badge.text}
+                      <div className="flex flex-wrap items-center gap-1.5 mb-1.5">
+                        {badges.map((b, i) => (
+                          <span key={i} className={`px-2 py-0.5 text-[9px] font-bold rounded ${b.bg}`}>
+                            {b.text}
                           </span>
-                        )}
-                        <span className="text-xs font-bold text-white">{route.name}</span>
+                        ))}
+                        <span className="text-xs font-bold text-white block mt-0.5">{route.name}</span>
                       </div>
                       <p className="text-[11px] text-slate-400">
                         {route.distanceKm} km • {route.durationMin} mins
@@ -1029,15 +1434,25 @@ export const SafestRouteMap: React.FC = () => {
                       >
                         AQI {route.avgAqi}
                       </span>
-                      <p className="text-[9px] text-slate-500">Average Exposure</p>
+                      <p className="text-[9px] text-slate-500">Avg Exposure</p>
                     </div>
                   </div>
 
-                  {/* Micro stats */}
-                  <div className="mt-3 grid grid-cols-2 gap-2 text-xs font-mono">
+                  {/* 4 Micro stats: Peak PM2.5, Noise, Incline/Slope, Inhaled Load */}
+                  <div className="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs font-mono">
                     <div className="p-2 bg-slate-950 rounded-lg border border-slate-800/60">
                       <span className="text-[9px] text-slate-400 block font-sans">Peak PM2.5</span>
                       <span className="font-bold text-slate-200">{route.peakPm25} µg/m³</span>
+                    </div>
+                    <div className="p-2 bg-slate-950 rounded-lg border border-slate-800/60">
+                      <span className="text-[9px] text-slate-400 block font-sans">Noise Level</span>
+                      <span className="font-bold text-cyan-400">{route.avgNoiseDb || 45} dB</span>
+                    </div>
+                    <div className="p-2 bg-slate-950 rounded-lg border border-slate-800/60">
+                      <span className="text-[9px] text-slate-400 block font-sans">Max Slope</span>
+                      <span className={`font-bold ${(route.maxInclinePct || 2.5) > 5 ? 'text-amber-400' : 'text-emerald-400'}`}>
+                        {route.maxInclinePct || 2.5}%
+                      </span>
                     </div>
                     <div className="p-2 bg-slate-950 rounded-lg border border-slate-800/60">
                       <span className="text-[9px] text-slate-400 block font-sans">Inhaled Load</span>
@@ -1115,6 +1530,13 @@ export const SafestRouteMap: React.FC = () => {
                 internalUsageAttributionIds={['gmp_mcp_codeassist_v1_aistudio']}
                 className="w-full h-full"
               >
+                {/* Real Google Maps Directions Road Routing Overlay */}
+                <DirectionsOverlay
+                  origin={{ lat: activeScenario.origin.lat, lng: activeScenario.origin.lng }}
+                  destination={{ lat: activeScenario.destination.lat, lng: activeScenario.destination.lng }}
+                  travelMode={transitMode}
+                />
+
                 {/* 1. Draw Direct Polluted Route Polyline (Rose Dashed) */}
                 {directRoute && (
                   <PolylineOverlay
@@ -1283,34 +1705,45 @@ export const SafestRouteMap: React.FC = () => {
             </div>
 
             {/* Current Active Waypoint Instruction HUD */}
-            <div className="p-3 bg-slate-900 rounded-lg border border-slate-800 flex items-center justify-between">
-              <div className="space-y-0.5">
-                <div className="flex items-center gap-2">
+            <div className="p-3 bg-slate-900 rounded-lg border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="space-y-1">
+                <div className="flex flex-wrap items-center gap-2">
                   <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-300 font-bold">
                     STEP {navStepIndex + 1} OF {activeRoute.waypoints.length}
                   </span>
                   <span className="text-xs font-bold text-white">{currentWaypoint.label}</span>
+                  <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">
+                    Grade: {activeRoute.maxInclinePct || 2.5}% slope
+                  </span>
                 </div>
                 <p className="text-[11px] text-slate-300 font-medium">
                   {currentWaypoint.instruction || 'Follow clean air upwind corridor heading towards destination'}
                 </p>
               </div>
 
-              <div className="text-right shrink-0">
-                <span
-                  className={`text-base font-black font-mono ${
-                    currentWaypoint.aqi <= 50
-                      ? 'text-emerald-400'
-                      : currentWaypoint.aqi <= 100
-                      ? 'text-amber-400'
-                      : 'text-rose-400'
-                  }`}
-                >
-                  AQI {currentWaypoint.aqi}
-                </span>
-                <span className="text-[9px] text-slate-400 block font-mono">
-                  PM2.5: {currentWaypoint.pm25} µg/m³
-                </span>
+              <div className="flex items-center gap-4 text-right shrink-0">
+                <div className="text-right">
+                  <span className="text-[9px] text-slate-400 block font-sans">Noise Level</span>
+                  <span className="text-xs font-bold font-mono text-cyan-300">
+                    {activeRoute.avgNoiseDb || 44} dB
+                  </span>
+                </div>
+                <div className="text-right">
+                  <span
+                    className={`text-base font-black font-mono block ${
+                      currentWaypoint.aqi <= 50
+                        ? 'text-emerald-400'
+                        : currentWaypoint.aqi <= 100
+                        ? 'text-amber-400'
+                        : 'text-rose-400'
+                    }`}
+                  >
+                    AQI {currentWaypoint.aqi}
+                  </span>
+                  <span className="text-[9px] text-slate-400 block font-mono">
+                    PM2.5: {currentWaypoint.pm25} µg/m³
+                  </span>
+                </div>
               </div>
             </div>
 
@@ -1330,17 +1763,40 @@ export const SafestRouteMap: React.FC = () => {
                     <span className="w-5 h-5 rounded-full bg-slate-800 text-slate-300 font-mono text-[9px] flex items-center justify-center font-bold">
                       {idx + 1}
                     </span>
-                    <span className="truncate max-w-[170px]">{wp.label}</span>
+                    <span className="truncate max-w-[150px]">{wp.label}</span>
                   </div>
-                  <span className="text-[10px] text-emerald-400 font-mono font-bold">
-                    AQI {wp.aqi}
-                  </span>
+                  <div className="text-right font-mono flex items-center gap-2 shrink-0">
+                    <span className="text-[9px] text-slate-400">
+                      {activeRoute.maxInclinePct || 2.5}%
+                    </span>
+                    <span className="text-[10px] text-emerald-400 font-bold">
+                      AQI {wp.aqi}
+                    </span>
+                  </div>
                 </div>
               ))}
             </div>
           </div>
         </div>
       </div>
+
+      {/* Future Clean-Air Trip Scheduling & Local Notification Reminder Modal */}
+      <TripSchedulerModal
+        isOpen={isSchedulerOpen}
+        onClose={() => setIsSchedulerOpen(false)}
+        defaultOrigin={{
+          name: activeScenario.origin.name,
+          lat: activeScenario.origin.lat,
+          lng: activeScenario.origin.lng,
+        }}
+        defaultDestination={{
+          name: activeScenario.destination.name,
+          lat: activeScenario.destination.lat,
+          lng: activeScenario.destination.lng,
+        }}
+        currentAqi={activeScenario.destination.currentAqi || 48}
+        onSelectScheduledRoute={handleSelectScheduledRoute}
+      />
     </div>
   );
 };

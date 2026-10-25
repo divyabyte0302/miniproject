@@ -43,6 +43,11 @@ export interface CleanRouteComparison {
   durationMin: number;
   avgAqi: number;
   peakPm25: number;
+  avgNoiseDb: number; // e.g. 42 dB vs 78 dB
+  elevationGainM: number; // e.g. 25m vs 220m
+  maxInclinePct: number; // e.g. 1.8% vs 9.2%
+  dustIndex: 'LOW' | 'MODERATE' | 'HIGH';
+  trafficFlow: 'CLEAR' | 'MODERATE' | 'HEAVY';
   estimatedInhaledLoadUg: number; // Inhaled particulate mass in micrograms
   respiratoryStressScore: 'LOW' | 'MODERATE' | 'HIGH' | 'CRITICAL';
   satelliteBypassHighlights: string[];
@@ -185,6 +190,11 @@ export const defaultRouteScenarios: RouteScenario[] = [
         durationMin: 32,
         avgAqi: 34,
         peakPm25: 11.4,
+        avgNoiseDb: 45,
+        elevationGainM: 52,
+        maxInclinePct: 3.2,
+        dustIndex: 'LOW',
+        trafficFlow: 'CLEAR',
         estimatedInhaledLoadUg: 10.2,
         respiratoryStressScore: 'LOW',
         satelliteBypassHighlights: [
@@ -209,6 +219,40 @@ export const defaultRouteScenarios: RouteScenario[] = [
         ],
       },
       {
+        id: 'route_salem_quiet_flat',
+        name: 'Quiet Valley Flat Contour (Minimal Noise & Low Incline)',
+        isSafestCleanRoute: false,
+        distanceKm: 20.8,
+        durationMin: 30,
+        avgAqi: 38,
+        peakPm25: 12.6,
+        avgNoiseDb: 40,
+        elevationGainM: 24,
+        maxInclinePct: 1.6,
+        dustIndex: 'LOW',
+        trafficFlow: 'CLEAR',
+        estimatedInhaledLoadUg: 11.4,
+        respiratoryStressScore: 'LOW',
+        satelliteBypassHighlights: [
+          'Ultra-gentle 1.6% slope gradient: eliminates physical/cardiac strain for cyclists and walkers.',
+          'Acoustic buffer reduces ambient decibels to quiet <41 dB.',
+          'Completely avoids heavy highway dust and freight queues.',
+        ],
+        pathCoordinates: [
+          { lat: 11.6558, lng: 78.1381 },
+          { lat: 11.6800, lng: 78.1550 },
+          { lat: 11.7100, lng: 78.1820 },
+          { lat: 11.7450, lng: 78.1980 },
+          { lat: 11.7766, lng: 78.2078 },
+        ],
+        waypoints: [
+          { lat: 11.6558, lng: 78.1381, label: 'Origin (Salem Junction)', aqi: 45, pm25: 12.0, instruction: 'Depart station towards East Valley Parkway' },
+          { lat: 11.6800, lng: 78.1550, label: 'Quiet Residential Green Belt', aqi: 36, pm25: 10.8, instruction: 'Flat smooth pavement with shaded canopy' },
+          { lat: 11.7450, lng: 78.1980, label: 'Valley Creek Parkway', aqi: 33, pm25: 9.8, instruction: 'Low-noise acoustic buffer zone' },
+          { lat: 11.7766, lng: 78.2078, label: 'Destination (Shevaroy Sanctuary)', aqi: 30, pm25: 8.1, instruction: 'Arrive safely at sanctuary gate' },
+        ],
+      },
+      {
         id: 'route_salem_polluted',
         name: 'Direct NH-44 Highway Bypass (Fastest, High Industrial Exposure)',
         isSafestCleanRoute: false,
@@ -216,12 +260,18 @@ export const defaultRouteScenarios: RouteScenario[] = [
         durationMin: 24,
         avgAqi: 138,
         peakPm25: 68.4,
+        avgNoiseDb: 79,
+        elevationGainM: 115,
+        maxInclinePct: 7.4,
+        dustIndex: 'HIGH',
+        trafficFlow: 'HEAVY',
         estimatedInhaledLoadUg: 48.2,
         respiratoryStressScore: 'CRITICAL',
         satelliteBypassHighlights: [
           'Passes directly through industrial stagnation zone.',
-          'Traverses freight truck bypass with NO2 >49 ppb.',
+          'Traverses freight truck bypass with NO2 >49 ppb and loud 79 dB noise.',
           '3.4x higher particulate toxin absorption.',
+          'Steep overpass inclines (7.4%) increase physical strain.',
         ],
         pathCoordinates: [
           { lat: 11.6558, lng: 78.1381 },
@@ -264,6 +314,11 @@ export const defaultRouteScenarios: RouteScenario[] = [
         durationMin: 28,
         avgAqi: 38,
         peakPm25: 12.8,
+        avgNoiseDb: 43,
+        elevationGainM: 32,
+        maxInclinePct: 2.2,
+        dustIndex: 'LOW',
+        trafficFlow: 'CLEAR',
         estimatedInhaledLoadUg: 11.5,
         respiratoryStressScore: 'LOW',
         satelliteBypassHighlights: [
@@ -285,6 +340,37 @@ export const defaultRouteScenarios: RouteScenario[] = [
         ],
       },
       {
+        id: 'route_metro_quiet_flat',
+        name: 'Quiet Botanical Lake Esplanade (Minimal Noise & Zero Incline)',
+        isSafestCleanRoute: false,
+        distanceKm: 13.9,
+        durationMin: 26,
+        avgAqi: 40,
+        peakPm25: 13.2,
+        avgNoiseDb: 38,
+        elevationGainM: 16,
+        maxInclinePct: 1.3,
+        dustIndex: 'LOW',
+        trafficFlow: 'CLEAR',
+        estimatedInhaledLoadUg: 12.1,
+        respiratoryStressScore: 'LOW',
+        satelliteBypassHighlights: [
+          'Completely flat (1.3% grade): ideal for low-strain walking or cycling.',
+          'Lowest urban acoustic footprint (<39 dB).',
+        ],
+        pathCoordinates: [
+          { lat: 12.9716, lng: 77.5946 },
+          { lat: 12.9850, lng: 77.6200 },
+          { lat: 13.0200, lng: 77.6350 },
+          { lat: 13.0350, lng: 77.6400 },
+        ],
+        waypoints: [
+          { lat: 12.9716, lng: 77.5946, label: 'Origin (Central Metro Terminal)', aqi: 48, pm25: 14.2, instruction: 'Depart onto Esplanade promenade' },
+          { lat: 12.9850, lng: 77.6200, label: 'Quiet Lake Esplanade', aqi: 36, pm25: 10.5, instruction: 'Zero incline tree-lined pathway' },
+          { lat: 13.0350, lng: 77.6400, label: 'Destination (Eco Botanical Reserve)', aqi: 32, pm25: 9.0, instruction: 'Arrive at reserve gate' },
+        ],
+      },
+      {
         id: 'route_metro_direct',
         name: 'Direct Commercial Ring Road (Fastest, High Traffic Stagnation)',
         isSafestCleanRoute: false,
@@ -292,11 +378,17 @@ export const defaultRouteScenarios: RouteScenario[] = [
         durationMin: 22,
         avgAqi: 128,
         peakPm25: 54.0,
+        avgNoiseDb: 77,
+        elevationGainM: 85,
+        maxInclinePct: 6.8,
+        dustIndex: 'HIGH',
+        trafficFlow: 'HEAVY',
         estimatedInhaledLoadUg: 39.8,
         respiratoryStressScore: 'HIGH',
         satelliteBypassHighlights: [
-          'Traverses main congested ring road.',
-          'High stop-and-go exhaust accumulation.',
+          'Traverses main congested ring road with heavy bus and truck exhaust.',
+          'High stop-and-go exhaust accumulation and loud 77 dB noise.',
+          'Overpass flyovers create repeated 6.8% inclines.',
         ],
         pathCoordinates: [
           { lat: 12.9716, lng: 77.5946 },
@@ -312,6 +404,76 @@ export const defaultRouteScenarios: RouteScenario[] = [
     ],
   },
 ];
+
+export const locationCoordinatesMap: Record<string, { lat: number; lng: number }> = {
+  'salem junction': { lat: 11.6558, lng: 78.1381 },
+  'salem junction station': { lat: 11.6558, lng: 78.1381 },
+  'salem': { lat: 11.6643, lng: 78.1460 },
+  'namakkal': { lat: 11.2210, lng: 78.1674 },
+  'namakkal, tn': { lat: 11.2210, lng: 78.1674 },
+  'yercaud': { lat: 11.7766, lng: 78.2078 },
+  'yercaud lake sanctuary': { lat: 11.7766, lng: 78.2078 },
+  'chennai': { lat: 13.0827, lng: 80.2707 },
+  'chennai central': { lat: 13.0827, lng: 80.2707 },
+  'bengaluru': { lat: 12.9716, lng: 77.5946 },
+  'bangalore': { lat: 12.9716, lng: 77.5946 },
+  'coimbatore': { lat: 11.0168, lng: 76.9558 },
+  'madurai': { lat: 9.9252, lng: 78.1198 },
+  'tiruchirappalli': { lat: 10.7905, lng: 78.7047 },
+  'trichy': { lat: 10.7905, lng: 78.7047 },
+  'erode': { lat: 11.3410, lng: 77.7172 },
+  'dharmapuri': { lat: 12.1389, lng: 78.1568 },
+  'hosur': { lat: 12.7409, lng: 77.8251 },
+  'vellore': { lat: 12.9165, lng: 79.1325 },
+};
+
+export function lookupCoordinates(name: string): { lat: number; lng: number } | null {
+  const clean = name.toLowerCase().trim();
+  for (const [key, coords] of Object.entries(locationCoordinatesMap)) {
+    if (clean.includes(key) || key.includes(clean)) {
+      return coords;
+    }
+  }
+  return null;
+}
+
+function generateCurvedPath(
+  oLat: number,
+  oLng: number,
+  dLat: number,
+  dLng: number,
+  curvatureType: 'clean_upwind' | 'quiet_flat' | 'direct_polluted',
+  seed: number
+): { lat: number; lng: number }[] {
+  const points: { lat: number; lng: number }[] = [];
+  const steps = 14;
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const lat = oLat + (dLat - oLat) * t;
+    const lng = oLng + (dLng - oLng) * t;
+
+    const dx = dLng - oLng;
+    const dy = dLat - oLat;
+    const len = Math.sqrt(dx * dx + dy * dy) || 0.0001;
+    const nx = -dy / len;
+    const ny = dx / len;
+
+    let curveAmplitude = 0;
+    if (curvatureType === 'clean_upwind') {
+      curveAmplitude = Math.sin(t * Math.PI) * (0.035 + ((seed % 10) * 0.002));
+    } else if (curvatureType === 'quiet_flat') {
+      curveAmplitude = Math.sin(t * Math.PI * 1.3) * (0.018 + ((seed % 8) * 0.0015));
+    } else {
+      curveAmplitude = Math.sin(t * Math.PI * 2) * 0.004;
+    }
+
+    points.push({
+      lat: lat + nx * curveAmplitude,
+      lng: lng + ny * curveAmplitude,
+    });
+  }
+  return points;
+}
 
 export const SatelliteRoutingService = {
   getRouteScenarios: () => defaultRouteScenarios,
@@ -329,7 +491,9 @@ export const SatelliteRoutingService = {
     destName: string,
     originName?: string,
     originLat?: number,
-    originLng?: number
+    originLng?: number,
+    paramDestLat?: number,
+    paramDestLng?: number
   ): RouteScenario => {
     let hash = 0;
     const combined = (originName || '') + destName;
@@ -338,15 +502,16 @@ export const SatelliteRoutingService = {
       hash |= 0;
     }
 
-    const oLat = originLat !== undefined ? originLat : 11.6558;
-    const oLng = originLng !== undefined ? originLng : 78.1381;
-    const oName = originName?.trim() || 'Origin Location';
-    const dName = destName?.trim() || 'Destination Location';
+    const oName = originName?.trim() || 'Salem Junction Station';
+    const dName = destName?.trim() || 'Namakkal, TN';
 
-    const latOffset = (Math.abs(hash % 100) - 50) * 0.0018 + 0.05;
-    const lngOffset = (Math.abs((hash / 7) % 100) - 50) * 0.0018 + 0.05;
-    const destLat = oLat + latOffset;
-    const destLng = oLng + lngOffset;
+    const resolvedOrigin = lookupCoordinates(oName) || { lat: 11.6558, lng: 78.1381 };
+    const resolvedDest = lookupCoordinates(dName) || { lat: 11.2210, lng: 78.1674 };
+
+    const oLat = originLat !== undefined ? originLat : resolvedOrigin.lat;
+    const oLng = originLng !== undefined ? originLng : resolvedOrigin.lng;
+    const destLat = paramDestLat !== undefined ? paramDestLat : resolvedDest.lat;
+    const destLng = paramDestLng !== undefined ? paramDestLng : resolvedDest.lng;
 
     const baseAqi = 110 + (Math.abs(hash) % 65);
     const pm25Val = Number((baseAqi * 0.42).toFixed(1));
@@ -376,6 +541,11 @@ export const SatelliteRoutingService = {
           durationMin: 26 + (Math.abs(hash) % 12),
           avgAqi: 34,
           peakPm25: 11.2,
+          avgNoiseDb: 44,
+          elevationGainM: 48,
+          maxInclinePct: 2.9,
+          dustIndex: 'LOW',
+          trafficFlow: 'CLEAR',
           estimatedInhaledLoadUg: 12.5,
           respiratoryStressScore: 'LOW',
           satelliteBypassHighlights: [
@@ -384,12 +554,7 @@ export const SatelliteRoutingService = {
             'Reduces cumulative particulate inhalation by >70% compared to direct transit.',
             'Protects cardiovascular baseline and preserves HRV stability.',
           ],
-          pathCoordinates: [
-            { lat: oLat, lng: oLng },
-            { lat: oLat + (destLat - oLat) * 0.3, lng: oLng + (destLng - oLng) * 0.35 + 0.01 },
-            { lat: oLat + (destLat - oLat) * 0.7, lng: oLng + (destLng - oLng) * 0.7 + 0.015 },
-            { lat: destLat, lng: destLng },
-          ],
+          pathCoordinates: generateCurvedPath(oLat, oLng, destLat, destLng, 'clean_upwind', Math.abs(hash)),
           waypoints: [
             {
               lat: oLat,
@@ -426,6 +591,54 @@ export const SatelliteRoutingService = {
           ],
         },
         {
+          id: `${scenarioId}_quiet_flat`,
+          name: `Quiet Gentle Flat Parkway (Minimal Noise & Low Incline)`,
+          isSafestCleanRoute: false,
+          distanceKm: Number((13.8 + (Math.abs(hash) % 7)).toFixed(1)),
+          durationMin: 24 + (Math.abs(hash) % 10),
+          avgAqi: 39,
+          peakPm25: 12.8,
+          avgNoiseDb: 39,
+          elevationGainM: 20,
+          maxInclinePct: 1.5,
+          dustIndex: 'LOW',
+          trafficFlow: 'CLEAR',
+          estimatedInhaledLoadUg: 13.2,
+          respiratoryStressScore: 'LOW',
+          satelliteBypassHighlights: [
+            'Flat 1.5% contour gradient: eliminates steep physical incline for easy walking or cycling.',
+            'Acoustic buffer dampens ambient sound to tranquil <40 dB.',
+            'Minimal road dust exposure along residential shaded avenues.',
+          ],
+          pathCoordinates: generateCurvedPath(oLat, oLng, destLat, destLng, 'quiet_flat', Math.abs(hash) + 1),
+          waypoints: [
+            {
+              lat: oLat,
+              lng: oLng,
+              label: `Origin (${oName})`,
+              aqi: 42,
+              pm25: 11.0,
+              instruction: `Depart from ${oName} onto quiet valley avenue`,
+            },
+            {
+              lat: oLat + (destLat - oLat) * 0.4,
+              lng: oLng + (destLng - oLng) * 0.3 - 0.008,
+              label: `${oName} Low-Incline Parkway`,
+              aqi: 35,
+              pm25: 9.6,
+              instruction: `Traverse flat terrain (<1.5% slope) free of traffic acoustic noise`,
+            },
+            {
+              lat: destLat,
+              lng: destLng,
+              label: `Destination (${dName})`,
+              aqi: 32,
+              pm25: 8.5,
+              instruction: `Arrive at ${dName} via smooth flat contour`,
+            },
+          ],
+        },
+        {
           id: `${scenarioId}_polluted`,
           name: `Direct Arterial Corridor from ${oName} to ${dName} (Fastest, High Exposure)`,
           isSafestCleanRoute: false,
@@ -433,20 +646,20 @@ export const SatelliteRoutingService = {
           durationMin: 18 + (Math.abs(hash) % 8),
           avgAqi: baseAqi,
           peakPm25: pm25Val,
+          avgNoiseDb: 78,
+          elevationGainM: 95,
+          maxInclinePct: 7.2,
+          dustIndex: 'HIGH',
+          trafficFlow: 'HEAVY',
           estimatedInhaledLoadUg: Number((pm25Val * 1.8).toFixed(1)),
           respiratoryStressScore: baseAqi > 140 ? 'CRITICAL' : 'HIGH',
           satelliteBypassHighlights: [
             'Traverses direct highway traffic congestion and low-lying atmospheric basin.',
-            `Exposes commuters to elevated PM2.5 (${pm25Val} µg/m³) and NO2 plumes.`,
+            `Exposes commuters to elevated PM2.5 (${pm25Val} µg/m³), high dust and NO2 plumes.`,
             '3.1x higher respiratory particulate absorption.',
-            'May trigger respiratory stress in sensitive individuals.',
+            'Loud highway noise (>78 dB) and steep flyovers (7.2% incline).',
           ],
-          pathCoordinates: [
-            { lat: oLat, lng: oLng },
-            { lat: oLat + (destLat - oLat) * 0.33, lng: oLng + (destLng - oLng) * 0.33 },
-            { lat: oLat + (destLat - oLat) * 0.67, lng: oLng + (destLng - oLng) * 0.67 },
-            { lat: destLat, lng: destLng },
-          ],
+          pathCoordinates: generateCurvedPath(oLat, oLng, destLat, destLng, 'direct_polluted', Math.abs(hash) + 2),
           waypoints: [
             {
               lat: oLat,
@@ -462,7 +675,7 @@ export const SatelliteRoutingService = {
               label: `${oName} Freight Transit (HOTSPOT)`,
               aqi: baseAqi,
               pm25: pm25Val,
-              instruction: `⚠️ Heavy traffic queue and diesel exhaust stagnation outside ${oName}`,
+              instruction: `⚠️ Heavy traffic queue, road dust and diesel exhaust outside ${oName}`,
             },
             {
               lat: oLat + (destLat - oLat) * 0.67,

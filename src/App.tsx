@@ -11,12 +11,6 @@ import { HealthTrends } from './components/trends/HealthTrends';
 import { AIInsightsView } from './components/ai/AIInsightsView';
 import { MonthlyCheckupWizard } from './components/checkup/MonthlyCheckupWizard';
 import { EmergencyModule } from './components/emergency/EmergencyModule';
-import { DoctorPortal } from './components/doctor/DoctorPortal';
-import { AdminPortal } from './components/admin/AdminPortal';
-import { LandingPage } from './components/landing/LandingPage';
-import { AndroidSimulator } from './components/mobile/AndroidSimulator';
-import { FlutterCodeExplorer } from './components/flutter/FlutterCodeExplorer';
-import { TestSuiteRunner } from './components/testing/TestSuiteRunner';
 import { ConsentSettingsView } from './components/consent/ConsentSettingsView';
 import { SafestRouteMap } from './components/routing/SafestRouteMap';
 import { PersonalAIDigitalTwin } from './components/digitaltwin/PersonalAIDigitalTwin';
@@ -24,6 +18,7 @@ import { MLRiskPredictionView } from './components/prediction/MLRiskPredictionVi
 import { CityAnalyticsView } from './components/cityanalytics/CityAnalyticsView';
 import { NotificationCenter } from './components/notifications/NotificationCenter';
 import { UserProfileModal } from './components/profile/UserProfileModal';
+import { EmergencyWatchdogModal } from './components/emergency/EmergencyWatchdogModal';
 import { storage } from './services/storage';
 
 export default function App() {
@@ -42,9 +37,6 @@ export default function App() {
 
   const handleTriggerEmergency = () => {
     storage.triggerSimulatedEmergency();
-    if (viewMode === 'landing_page') {
-      setViewMode('web_dashboard');
-    }
     setWebTab('emergency');
   };
 
@@ -118,60 +110,12 @@ export default function App() {
 
       {/* Main Body Routing */}
       <main className="flex-1 flex flex-col">
-        {/* VIEW 1: Public SaaS Landing Page */}
-        {viewMode === 'landing_page' && (
-          <LandingPage
-            onGetStarted={() => setViewMode('web_dashboard')}
-            onExploreFeatures={() => {
-              setViewMode('web_dashboard');
-              setWebTab('ai_insights');
-            }}
-          />
-        )}
-
-        {/* VIEW 2: Android Mobile Simulator (Google Pixel 8 Material 3) */}
-        {viewMode === 'android_mobile' && (
-          <div className="flex-1 p-4 sm:p-8 flex items-center justify-center bg-slate-950">
-            <AndroidSimulator onTriggerEmergency={handleTriggerEmergency} />
-          </div>
-        )}
-
-        {/* VIEW 3: Doctor Clinical Portal */}
-        {viewMode === 'doctor_portal' && (
-          <div className="flex-1 p-4 sm:p-8 max-w-7xl mx-auto w-full">
-            <DoctorPortal />
-          </div>
-        )}
-
-        {/* VIEW 4: Admin Portal */}
-        {viewMode === 'admin_portal' && (
-          <div className="flex-1 p-4 sm:p-8 max-w-7xl mx-auto w-full">
-            <AdminPortal />
-          </div>
-        )}
-
-        {/* VIEW 5: Flutter Codebase & Architecture Explorer */}
-        {viewMode === 'flutter_code' && (
-          <div className="flex-1 p-4 sm:p-8 max-w-7xl mx-auto w-full">
-            <FlutterCodeExplorer />
-          </div>
-        )}
-
-        {/* VIEW 6: Cross-Platform Automated Test Runner (Prompt 15) */}
-        {viewMode === 'test_suite' && (
-          <div className="flex-1 p-4 sm:p-8 max-w-7xl mx-auto w-full">
-            <TestSuiteRunner />
-          </div>
-        )}
-
-        {/* VIEW 7: Full Responsive Web SaaS App (Desktop/Tablet/Mobile Layout) */}
-        {viewMode === 'web_dashboard' && (
-          <div className="flex-1 flex overflow-hidden">
-            {/* Desktop Left Sidebar Navigation */}
-            <div className="hidden lg:block">
-              <Sidebar
-                currentTab={webTab}
-                onSelectTab={(tab) => {
+        <div className="flex-1 flex overflow-hidden">
+          {/* Desktop Left Sidebar Navigation */}
+          <div className="hidden lg:block">
+            <Sidebar
+              currentTab={webTab}
+              onSelectTab={(tab) => {
                   setWebTab(tab);
                   setShowCheckupModal(false);
                 }}
@@ -262,8 +206,9 @@ export default function App() {
               </div>
             </div>
           </div>
-        )}
       </main>
+      {/* Emergency Health & Safety Watchdog Modal */}
+      <EmergencyWatchdogModal />
     </div>
   );
 }
