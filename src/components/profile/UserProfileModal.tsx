@@ -23,16 +23,22 @@ interface UserProfileModalProps {
 
 export const UserProfileModal: React.FC<UserProfileModalProps> = ({ isOpen, onClose }) => {
   const [user, setUser] = React.useState<UserProfile>(storage.getUser());
-  const [fullName, setFullName] = React.useState(user.fullName);
-  const [dateOfBirth, setDateOfBirth] = React.useState(user.dateOfBirth);
-  const [gender, setGender] = React.useState(user.gender);
-  const [bloodGroup, setBloodGroup] = React.useState(user.bloodGroup);
-  const [phone, setPhone] = React.useState(user.phone || '+1 (555) 234-5678');
+  const [fullName, setFullName] = React.useState(user.fullName || 'Divya Sharma');
+  const [dateOfBirth, setDateOfBirth] = React.useState(user.dateOfBirth || '2005-02-03');
+  const [gender, setGender] = React.useState(user.gender || 'Female');
+  const [bloodGroup, setBloodGroup] = React.useState(user.bloodGroup || 'B+');
+  const [phone, setPhone] = React.useState(
+    user.phone && !user.phone.includes('555') ? user.phone : '8610346459'
+  );
   const [emergencyContactName, setEmergencyContactName] = React.useState(
-    user.emergencyContactName || 'Raj Sharma (Parent)'
+    user.emergencyContactName && !user.emergencyContactName.includes('Raj Sharma')
+      ? user.emergencyContactName
+      : 'Primary Emergency Contact'
   );
   const [emergencyContactPhone, setEmergencyContactPhone] = React.useState(
-    user.emergencyContactPhone || '+1 (555) 987-6543'
+    user.emergencyContactPhone && !user.emergencyContactPhone.includes('555')
+      ? user.emergencyContactPhone
+      : '8610346459'
   );
   const [allergies, setAllergies] = React.useState('Penicillin, Seasonal Oak Pollen');
   const [chronicConditions, setChronicConditions] = React.useState(
@@ -43,31 +49,85 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ isOpen, onCl
   const [activeTab, setActiveTab] = React.useState<'profile' | 'medical_id'>('profile');
 
   React.useEffect(() => {
-    setUser(storage.getUser());
+    if (isOpen) {
+      const currentUser = storage.getUser();
+      setUser(currentUser);
+      setFullName(currentUser.fullName || '');
+      setDateOfBirth(currentUser.dateOfBirth || '2005-02-03');
+      setGender(currentUser.gender || 'Female');
+      setBloodGroup(currentUser.bloodGroup || 'B+');
+      setPhone(
+        currentUser.phone && !currentUser.phone.includes('555')
+          ? currentUser.phone
+          : '8610346459'
+      );
+      setEmergencyContactName(
+        currentUser.emergencyContactName && !currentUser.emergencyContactName.includes('Raj Sharma')
+          ? currentUser.emergencyContactName
+          : 'Primary Emergency Contact'
+      );
+      setEmergencyContactPhone(
+        currentUser.emergencyContactPhone && !currentUser.emergencyContactPhone.includes('555')
+          ? currentUser.emergencyContactPhone
+          : '8610346459'
+      );
+    }
   }, [isOpen]);
 
   if (!isOpen) return null;
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
+    const cleanPhone = phone.trim() || '8610346459';
+    const cleanEmergencyPhone = emergencyContactPhone.trim() || '8610346459';
+    const cleanEmergencyName = emergencyContactName.trim() || 'Primary Emergency Contact';
+
     const updated: UserProfile = {
       ...user,
-      fullName,
+      fullName: fullName.trim() || 'User Profile',
       dateOfBirth,
       gender,
       bloodGroup,
-      phone,
-      emergencyContactName,
-      emergencyContactPhone,
+      phone: cleanPhone,
+      emergencyContactName: cleanEmergencyName,
+      emergencyContactPhone: cleanEmergencyPhone,
       profileCompletion: 98,
       updatedAt: new Date().toISOString(),
     };
+
+    // 1. Update storage user
     storage.updateUser(updated);
+
+    // 2. Synchronize registered emergency contacts list (ensuring no 555 dummy numbers exist)
+    const existingContacts = storage.getEmergencyContacts();
+    const nonDummyContacts = existingContacts.filter(
+      (c) => !c.phone.includes('555') && !c.phone.includes('987-6543') && !c.phone.includes('321-7654')
+    );
+
+    if (nonDummyContacts.length > 0) {
+      nonDummyContacts[0].name = cleanEmergencyName;
+      nonDummyContacts[0].phone = cleanEmergencyPhone;
+      storage.setEmergencyContacts(nonDummyContacts);
+    } else {
+      storage.setEmergencyContacts([
+        {
+          id: `contact_${Date.now()}`,
+          userId: user.uid,
+          name: cleanEmergencyName,
+          relationship: 'Primary Contact / Caregiver',
+          phone: cleanEmergencyPhone,
+          email: 'contact@example.com',
+          notifyOnSos: true,
+          notifyOnCriticalAlert: true,
+        },
+      ]);
+    }
+
     setIsSaved(true);
     setTimeout(() => {
       setIsSaved(false);
       onClose();
-    }, 1200);
+    }, 1000);
   };
 
   return (
@@ -208,14 +268,26 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ isOpen, onCl
                 </div>
 
                 <div>
-                  <label className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block mb-1">
-                    Emergency Contact Phone
-                  </label>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
+                      Emergency Contact Phone
+                    </label>
+                    {emergencyContactPhone && (
+                      <a
+                        href={`tel:${emergencyContactPhone}`}
+                        className="px-2 py-0.5 bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 border border-rose-500/40 rounded-lg text-[10px] font-bold font-mono flex items-center gap-1 transition-all shadow-sm"
+                        title="Initiate immediate browser-native phone call"
+                      >
+                        <Phone className="w-3 h-3 text-rose-400" />
+                        <span>Quick-Dial</span>
+                      </a>
+                    )}
+                  </div>
                   <input
                     type="tel"
                     value={emergencyContactPhone}
                     onChange={(e) => setEmergencyContactPhone(e.target.value)}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-emerald-500"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-emerald-500 font-mono"
                   />
                 </div>
 
@@ -291,7 +363,19 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ isOpen, onCl
                   <div>
                     <span className="text-[10px] text-slate-400 uppercase font-bold block">Emergency Contact</span>
                     <p className="font-bold text-white mt-0.5">{emergencyContactName}</p>
-                    <p className="font-mono text-cyan-300 text-[11px]">{emergencyContactPhone}</p>
+                    <div className="flex items-center gap-2 mt-0.5">
+                      <p className="font-mono text-cyan-300 text-[11px]">{emergencyContactPhone}</p>
+                      {emergencyContactPhone && (
+                        <a
+                          href={`tel:${emergencyContactPhone}`}
+                          className="px-2 py-0.5 bg-rose-600 hover:bg-rose-500 text-white rounded-md text-[10px] font-bold font-mono flex items-center gap-1 transition-all shadow-sm"
+                          title="Initiate browser-native phone call"
+                        >
+                          <Phone className="w-2.5 h-2.5" />
+                          <span>Quick-Dial</span>
+                        </a>
+                      )}
+                    </div>
                   </div>
                   <div>
                     <span className="text-[10px] text-slate-400 uppercase font-bold block">Primary Physician</span>

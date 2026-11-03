@@ -29,17 +29,28 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenProfile,
 }) => {
   const [role, setRole] = React.useState<UserRole>(storage.getCurrentRole());
+  const [user, setUser] = React.useState(storage.getUser());
   const [isOffline, setIsOffline] = React.useState<boolean>(storage.getIsOffline());
   const [lastSync, setLastSync] = React.useState<string>(storage.getLastSync());
   const [isSyncing, setIsSyncing] = React.useState<boolean>(false);
+  const [activeAlert, setActiveAlert] = React.useState(storage.getActiveAlert());
 
   React.useEffect(() => {
     return storage.subscribe(() => {
       setRole(storage.getCurrentRole());
+      setUser(storage.getUser());
       setIsOffline(storage.getIsOffline());
       setLastSync(storage.getLastSync());
+      setActiveAlert(storage.getActiveAlert());
     });
   }, []);
+
+  const getInitials = (name?: string) => {
+    if (!name || !name.trim()) return 'US';
+    const parts = name.trim().split(/\s+/);
+    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+    return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+  };
 
   const handleManualSync = () => {
     setIsSyncing(true);
@@ -110,6 +121,12 @@ export const Header: React.FC<HeaderProps> = ({
               </button>
             </div>
 
+            {/* Emergency Watchdog Active Indicator */}
+            <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-rose-950/50 border border-rose-500/50 text-[11px] text-rose-300 font-mono shadow-sm animate-in fade-in" title="Emergency SMS Watchdog is actively monitoring health telemetry">
+              <span className="w-2 h-2 rounded-full bg-rose-500 animate-ping shrink-0" />
+              <span className="font-bold tracking-wider uppercase text-[9px]">Emergency Active</span>
+            </div>
+
             {/* Notification Bell */}
             <button
               onClick={onOpenNotifications}
@@ -129,9 +146,11 @@ export const Header: React.FC<HeaderProps> = ({
               title="Edit Health Identity & Medical ID"
             >
               <div className="w-6 h-6 rounded-md bg-emerald-500/20 text-emerald-400 font-bold flex items-center justify-center text-[10px] border border-emerald-500/30">
-                DS
+                {getInitials(user?.fullName)}
               </div>
-              <span className="text-xs font-semibold group-hover:text-white">Profile</span>
+              <span className="text-xs font-semibold group-hover:text-white truncate max-w-[120px]">
+                {user?.fullName ? user.fullName.split(' ')[0] : 'Profile'}
+              </span>
             </button>
 
             {/* Emergency Escalation Simulation Trigger */}

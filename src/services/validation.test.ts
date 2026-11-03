@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { storage } from './storage';
+import { automatedSmsService } from './automatedSmsService';
 
 // 1. Duplicate Recurring Appointments Test
 describe('Recurring Appointments Validation', () => {
@@ -151,5 +152,111 @@ describe('EmergencyModule & SOS Workflow Validation', () => {
     const resolved = storage.getAlerts().find((a) => a.alertId === alert.alertId);
     expect(resolved?.status).toBe('SAFE');
     expect(resolved?.actionResult).toContain('Verified false positive');
+  });
+});
+
+// 7. Automated SMS Watchdog & Sustained Heart Rate Validation
+describe('Automated SMS Watchdog Validation', () => {
+  it('should default to 130 BPM threshold and 5-minute sustained duration', () => {
+    const config = automatedSmsService.getConfig();
+    expect(config.heartRateThreshold).toBe(130);
+    expect(config.durationMinutes).toBe(5);
+    expect(config.enabled).toBe(true);
+  });
+
+  it('should allow user to update and persist configurable heart rate threshold and duration', () => {
+    automatedSmsService.updateConfig({ heartRateThreshold: 140, durationMinutes: 3 });
+    let config = automatedSmsService.getConfig();
+    expect(config.heartRateThreshold).toBe(140);
+    expect(config.durationMinutes).toBe(3);
+
+    // Reset back to standard 130 BPM / 5 min
+    automatedSmsService.updateConfig({ heartRateThreshold: 130, durationMinutes: 5 });
+    config = automatedSmsService.getConfig();
+    expect(config.heartRateThreshold).toBe(130);
+    expect(config.durationMinutes).toBe(5);
+  });
+
+  it('should detect when heart rate exceeds threshold and start tracking continuous elevation', () => {
+    automatedSmsService.resetElevatedTimer();
+    
+    // Normal HR (75 BPM)
+    const normalEval = automatedSmsService.evaluateHeartRateTelemetry(75);
+    expect(normalEval.isElevated).toBe(false);
+    expect(normalEval.status).toBe('NORMAL');
+
+    // Elevated HR (135 BPM > 130 BPM threshold)
+    const elevatedEval = automatedSmsService.evaluateHeartRateTelemetry(135);
+    expect(elevatedEval.isElevated).toBe(true);
+    expect(elevatedEval.currentHR).toBe(135);
+    expect(elevatedEval.threshold).toBe(130);
+  });
+
+  it('should reset continuous timer if heart rate drops back below threshold', () => {
+    automatedSmsService.evaluateHeartRateTelemetry(135);
+    // Normalized back to 70 BPM
+    const resetEval = automatedSmsService.evaluateHeartRateTelemetry(70);
+    expect(resetEval.isElevated).toBe(false);
+    expect(resetEval.elevatedSeconds).toBe(0);
+    expect(resetEval.status).toBe('NORMAL');
+  });
+
+  it('should trigger emergency SMS escalation when heart rate stays above 130 BPM for > 5 minutes', () => {
+    automatedSmsService.resetElevatedTimer();
+    automatedSmsService.updateConfig({ heartRateThreshold: 130, durationMinutes: 5 });
+
+    // Step 1: Start elevated at 138 BPM
+    const step1 = automatedSmsService.evaluateHeartRateTelemetry(138);
+    expect(step1.isElevated).toBe(true);
+
+    // Step 2: Advance simulated elapsed time past 5 minutes (300 seconds)
+    const triggerEval = automatedSmsService.fastForwardElevation(305, 138);
+
+    expect(triggerEval.isElevated).toBe(true);
+    expect(triggerEval.alertTriggered).toBe(true);
+    expect(triggerEval.status).toBe('ALERT_DISPATCHED');
+
+    // Verify SMS audit log entry created
+    const logs = automatedSmsService.getDispatchedSmsLogs();
+    expect(logs.length).toBeGreaterThan(0);
+    const latestLog = logs[0];
+    expect(latestLog.heartRate).toBe(138);
+    expect(latestLog.threshold).toBe(130);
+    expect(latestLog.message).toContain('LIFESPHERE EMERGENCY ALERT');
+    expect(latestLog.deliveryStatus).toBe('DELIVERED');
+
+    // Clean up
+    automatedSmsService.resetElevatedTimer();
+  });
+
+  it('should strictly exclude dummy numbers (+1 (555) 987-6543, +1 (555) 321-7654) from SMS emergency recipients and only use 8610346459', () => {
+    // Trigger emergency escalation
+    const log = automatedSmsService.triggerEmergencySmsEscalation(142, 310);
+    expect(log.recipientNumbers).toBeDefined();
+    expect(log.recipientNumbers.length).toBeGreaterThan(0);
+
+    // Assert dummy numbers are completely absent
+    const hasDummy1 = log.recipientNumbers.some((n) => n.includes('987-6543') || n.includes('555'));
+    const hasDummy2 = log.recipientNumbers.some((n) => n.includes('321-7654'));
+    expect(hasDummy1).toBe(false);
+    expect(hasDummy2).toBe(false);
+
+    // Assert real user number is present
+    expect(log.recipientNumbers).toContain('8610346459');
+  });
+
+  it('should dynamically update profile name and notify all subscribers', () => {
+    let notified = false;
+    const unsub = storage.subscribe(() => {
+      notified = true;
+    });
+
+    const testName = 'Aarav Patel';
+    storage.updateUser({ fullName: testName });
+
+    expect(storage.getUser().fullName).toBe(testName);
+    expect(notified).toBe(true);
+
+    unsub();
   });
 });

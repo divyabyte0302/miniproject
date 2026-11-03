@@ -20,6 +20,9 @@ import {
   Activity,
 } from 'lucide-react';
 
+import { storage } from '../../services/storage';
+import { UserProfile } from '../../types';
+
 export type WebTab =
   | 'dashboard'
   | 'digital_twin'
@@ -44,9 +47,29 @@ interface SidebarProps {
   currentTab: WebTab;
   onSelectTab: (tab: WebTab) => void;
   isCollapsed?: boolean;
+  onOpenProfile?: () => void;
 }
 
-export const Sidebar: React.FC<SidebarProps> = ({ currentTab, onSelectTab, isCollapsed = false }) => {
+export const Sidebar: React.FC<SidebarProps> = ({
+  currentTab,
+  onSelectTab,
+  isCollapsed = false,
+  onOpenProfile,
+}) => {
+  const [user, setUser] = React.useState<UserProfile>(storage.getUser());
+
+  React.useEffect(() => {
+    return storage.subscribe(() => {
+      setUser(storage.getUser());
+    });
+  }, []);
+
+  const getInitials = (name?: string) => {
+    if (!name || !name.trim()) return 'US';
+    const parts = name.trim().split(/\s+/);
+    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+    return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+  };
   const menuItems = [
     { id: 'dashboard', label: 'Health Dashboard', icon: LayoutDashboard },
     { id: 'digital_twin', label: 'AI Digital Twin', icon: Zap, badge: 'Bio-Avatar', highlight: true },
@@ -118,13 +141,21 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentTab, onSelectTab, isCol
       </div>
 
       {!isCollapsed && (
-        <div className="p-4 border-t border-slate-800/80 bg-slate-950/40">
+        <div
+          onClick={onOpenProfile}
+          className={`p-4 border-t border-slate-800/80 bg-slate-950/40 ${
+            onOpenProfile ? 'cursor-pointer hover:bg-slate-800/40 transition-colors' : ''
+          }`}
+          title="Click to view and edit profile"
+        >
           <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-full bg-emerald-500/20 text-emerald-400 font-bold flex items-center justify-center text-xs border border-emerald-500/30">
-              DS
+            <div className="w-8 h-8 rounded-full bg-emerald-500/20 text-emerald-400 font-bold flex items-center justify-center text-xs border border-emerald-500/30 shrink-0">
+              {getInitials(user.fullName)}
             </div>
             <div className="overflow-hidden">
-              <p className="text-xs font-semibold text-slate-200 truncate">Divya Sharma</p>
+              <p className="text-xs font-semibold text-slate-200 truncate">
+                {user.fullName || 'User Profile'}
+              </p>
               <p className="text-[10px] text-emerald-400 font-medium">Continuous Profile Active</p>
             </div>
           </div>

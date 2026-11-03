@@ -116,10 +116,11 @@ export default function App() {
             <Sidebar
               currentTab={webTab}
               onSelectTab={(tab) => {
-                  setWebTab(tab);
-                  setShowCheckupModal(false);
-                }}
-              />
+                setWebTab(tab);
+                setShowCheckupModal(false);
+              }}
+              onOpenProfile={() => setShowProfileModal(true)}
+            />
             </div>
 
             {/* Main Content Area */}

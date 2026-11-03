@@ -1,4 +1,3 @@
-import { GoogleGenAI } from '@google/genai';
 import { MedicalRecord, UserProfile } from '../types';
 
 export interface KeyFindingItem {
@@ -188,87 +187,21 @@ export async function generateReportAIAnalysis(
   record: MedicalRecord,
   userProfile?: UserProfile
 ): Promise<AIReportAnalysis> {
-  const apiKey =
-    (typeof process !== 'undefined' && process.env?.GEMINI_API_KEY) ||
-    '';
-
-  // If no Gemini key is present, return the high-fidelity heuristics analysis instantly
-  if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
-    return getFallbackAnalysis(record);
-  }
-
   try {
-    const ai = new GoogleGenAI({ apiKey });
-
-    const prompt = `You are a clinical AI health intelligence assistant for LifeSphere AI. Analyze the following patient diagnostic report and extract key findings along with EXACTLY ONE high-impact, actionable lifestyle improvement.
-
-PATIENT CONTEXT:
-- Name: ${userProfile?.fullName || 'Patient'}
-- Gender/Age: ${userProfile?.gender || 'Unknown'} (DOB: ${userProfile?.dateOfBirth || 'Unknown'})
-- Blood Group: ${userProfile?.bloodGroup || 'Unknown'}
-
-LATEST MEDICAL REPORT:
-- Title: ${record.reportName}
-- Category: ${record.reportType}
-- Report Date: ${record.reportDate}
-- Uploaded By: ${record.uploadedBy} (${record.uploaderRole})
-- Extracted Summary & OCR Text:
-"""
-${record.extractedSummary}
-"""
-- Doctor Review Notes:
-"""
-${record.doctorNotes || 'None'}
-"""
-
-INSTRUCTIONS:
-1. Provide a 1-2 sentence executive summary of the overall clinical findings.
-2. Extract 2-4 key findings / biomarkers with metric name, recorded value, status ("optimal", "normal", or "attention"), and brief clinical context.
-3. Suggest EXACTLY ONE specific, realistic, science-backed lifestyle improvement directly addressing the report's findings (e.g. nutrition, zone 2 cardio, sleep hygiene, or circadian timing). Include:
-   - title: Short, engaging habit title (e.g. "Soluble Viscous Fiber & 15-Minute Post-Meal Mobility")
-   - category: One of "Nutrition", "Cardiovascular", "Sleep & Recovery", "Circadian & Environment"
-   - actionStep: Specific actionable step the user can do today
-   - scientificRationale: 1-2 sentences explaining the biological mechanism
-   - measurableTarget: Concrete daily or weekly goal
-   - frequency: e.g. "Daily after dinner"
-   - difficulty: "Gentle", "Moderate", or "Targeted"
-4. Output strictly valid JSON without markdown fences matching this structure:
-{
-  "executiveSummary": "string",
-  "keyFindings": [
-    {
-      "metric": "string",
-      "value": "string",
-      "status": "optimal" | "normal" | "attention",
-      "clinicalContext": "string"
-    }
-  ],
-  "lifestyleImprovement": {
-    "title": "string",
-    "category": "Nutrition" | "Cardiovascular" | "Sleep & Recovery" | "Circadian & Environment",
-    "actionStep": "string",
-    "scientificRationale": "string",
-    "measurableTarget": "string",
-    "frequency": "string",
-    "difficulty": "Gentle" | "Moderate" | "Targeted"
-  },
-  "uncertaintyScore": "string e.g. 5% calibrated"
-}`;
-
-    const response = await ai.models.generateContent({
-      model: 'gemini-3.8-flash',
-      contents: prompt,
-      config: {
-        responseMimeType: 'application/json',
+    const res = await fetch('/api/gemini/analyze-report', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
       },
+      body: JSON.stringify({ record, userProfile }),
     });
 
-    const text = response.text?.trim() || '';
-    if (!text) {
+    if (!res.ok) {
+      console.warn('Server-side Gemini analysis failed, using fallback heuristic.');
       return getFallbackAnalysis(record);
     }
 
-    const parsed = JSON.parse(text);
+    const parsed = await res.json();
 
     return {
       reportId: record.id,
@@ -287,11 +220,11 @@ INSTRUCTIONS:
         : getFallbackAnalysis(record).lifestyleImprovement,
       doctorCrossReference: record.doctorNotes,
       uncertaintyScore: parsed.uncertaintyScore || '6% (Clinical OCR Extraction Bounds)',
-      sourceModel: 'Gemini 3.8 Flash (Google GenAI)',
+      sourceModel: 'Gemini 3.8 Flash (Server Proxy)',
       analyzedAt: new Date().toISOString(),
     };
   } catch (error) {
-    console.warn('Gemini API call fell back to deterministic heuristic:', error);
+    console.warn('Gemini API proxy call fell back to deterministic heuristic:', error);
     return getFallbackAnalysis(record);
   }
 }

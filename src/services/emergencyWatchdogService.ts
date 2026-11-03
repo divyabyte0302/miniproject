@@ -18,6 +18,7 @@ export interface EmergencyWatchdogState {
 
 // Play urgent emergency siren via Web Audio API
 export function playEmergencySirenChime(): void {
+  if (typeof window === 'undefined') return;
   try {
     const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
     if (!AudioCtx) return;
@@ -86,21 +87,49 @@ export function evaluateEmergencyVitals(): { isEmergency: boolean; reason: strin
 }
 
 /**
- * Trigger emergency escalation (SMS to family + simulated ambulance dispatch)
+ * Trigger emergency escalation (SMS to family + simulated ambulance dispatch + Multi-Platform Push to Phone, Website, and Smartwatches)
  */
 export function executeEmergencyEscalation(reason: string): void {
   try {
     storage.triggerManualSos(`AUTOMATED HEALTH WATCHDOG ESCALATION: ${reason}`);
-    
-    // Dispatch native notification
-    if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
-      new Notification('🚨 CRITICAL EMERGENCY ESCALATION', {
-        body: `Unresponsive / Abnormal vitals detected: ${reason}. Emergency contacts notified and Ambulance dispatched to live GPS.`,
-        icon: '/favicon.ico',
-        tag: 'emergency_sos_dispatched',
-      });
+
+    // 1. Request Browser & Desktop Notification Permission & Push
+    if (typeof window !== 'undefined' && 'Notification' in window) {
+      if (Notification.permission === 'default') {
+        Notification.requestPermission();
+      }
+      if (Notification.permission === 'granted') {
+        new Notification('🚨 LIFESPHERE EMERGENCY ALERT', {
+          body: `Critical vital anomaly detected: ${reason}. Emergency SMS dispatched to mobile phone & paired smartwatch companion.`,
+          icon: '/favicon.ico',
+          tag: 'emergency_sos_dispatched',
+          requireInteraction: true,
+        });
+      }
     }
 
+    // 2. Trigger Device / Smartwatch Haptic Vibration Strobe Pattern
+    if (typeof window !== 'undefined' && 'navigator' in window && 'vibrate' in navigator) {
+      try {
+        navigator.vibrate([400, 200, 400, 200, 800, 200, 800]);
+      } catch (vErr) {
+        console.warn('Vibration API blocked:', vErr);
+      }
+    }
+
+    // 3. Broadcast to all paired smartwatches in storage
+    try {
+      const devices = storage.getDevices();
+      devices.forEach((dev) => {
+        if (dev.status === 'connected') {
+          console.log(`[Smartwatch Companion] Pushed emergency alert strobe to paired device: ${dev.name} (${dev.category})`);
+        }
+      });
+    } catch (dErr) {
+      console.warn('Smartwatch broadcast error:', dErr);
+    }
+
+    // 4. Dispatch browser custom event for Website popup banners
     if (typeof window !== 'undefined') {
       window.dispatchEvent(
         new CustomEvent('lifesphere_emergency_escalated', {

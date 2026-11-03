@@ -55,9 +55,9 @@ const initialUser: UserProfile = {
   role: 'USER',
   profileCompletion: 92,
   avatarUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=250',
-  phone: '+1 (555) 234-5678',
-  emergencyContactName: 'Raj Sharma (Parent)',
-  emergencyContactPhone: '+1 (555) 987-6543',
+  phone: '8610346459',
+  emergencyContactName: 'Primary Emergency Contact',
+  emergencyContactPhone: '8610346459',
   createdAt: '2026-01-15T09:00:00Z',
   updatedAt: '2026-10-11T08:30:00Z',
 };
@@ -692,7 +692,7 @@ const initialAlerts: EmergencyAlert[] = [
     confirmedAt: '2026-10-05T18:24:05Z',
     actionResult: 'User tapped [I\'m Safe]. User noted: Sensor band was loose during sauna recovery.',
     deliveryStatus: 'ACKNOWLEDGED',
-    contactsNotified: ['Raj Sharma', 'Dr. Sarah Mitchell, MD'],
+    contactsNotified: ['Primary Contact (8610346459)'],
   },
 ];
 
@@ -700,20 +700,10 @@ const initialEmergencyContacts: EmergencyContact[] = [
   {
     id: 'contact_01',
     userId: initialUser.uid,
-    name: 'Raj Sharma',
-    relationship: 'Parent / Primary Caregiver',
-    phone: '+1 (555) 987-6543',
-    email: 'raj.sharma.parent@example.com',
-    notifyOnSos: true,
-    notifyOnCriticalAlert: true,
-  },
-  {
-    id: 'contact_02',
-    userId: initialUser.uid,
-    name: 'Dr. Sarah Mitchell, MD',
-    relationship: 'Primary Care Physician',
-    phone: '+1 (555) 321-7654',
-    email: 'dr.mitchell@pacifichealth.org',
+    name: 'Primary Emergency Contact',
+    relationship: 'Family / Immediate Caregiver',
+    phone: '8610346459',
+    email: 'contact@example.com',
     notifyOnSos: true,
     notifyOnCriticalAlert: true,
   },
@@ -838,9 +828,6 @@ class LifeSphereStorageService {
   private loadFromStorage(): void {
     if (typeof window === 'undefined') return;
     try {
-      const u = localStorage.getItem(STORAGE_KEYS.USER);
-      if (u) this.user = JSON.parse(u);
-
       const r = localStorage.getItem(STORAGE_KEYS.ROLE);
       if (r) this.currentRole = r as UserRole;
 
@@ -874,6 +861,17 @@ class LifeSphereStorageService {
       const p = localStorage.getItem(STORAGE_KEYS.PLAN);
       if (p) this.plan = JSON.parse(p);
 
+      const u = localStorage.getItem(STORAGE_KEYS.USER);
+      if (u) {
+        this.user = { ...this.user, ...JSON.parse(u) };
+        if (this.user.phone && this.user.phone.includes('555')) {
+          this.user.phone = '8610346459';
+        }
+        if (this.user.emergencyContactPhone && this.user.emergencyContactPhone.includes('555')) {
+          this.user.emergencyContactPhone = '8610346459';
+        }
+      }
+
       const alt = localStorage.getItem(STORAGE_KEYS.ALERTS);
       if (alt) this.alerts = JSON.parse(alt);
 
@@ -881,7 +879,24 @@ class LifeSphereStorageService {
       if (al) this.auditLogs = JSON.parse(al);
 
       const cont = localStorage.getItem(STORAGE_KEYS.CONTACTS);
-      if (cont) this.emergencyContacts = JSON.parse(cont);
+      if (cont) {
+        try {
+          const parsed: EmergencyContact[] = JSON.parse(cont);
+          // Purge dummy numbers: +1 (555) 987-6543 and +1 (555) 321-7654
+          const cleaned = parsed.filter(
+            (c) => !c.phone.includes('555') && !c.phone.includes('987-6543') && !c.phone.includes('321-7654')
+          );
+          if (cleaned.length > 0) {
+            this.emergencyContacts = cleaned;
+          } else {
+            this.emergencyContacts = initialEmergencyContacts;
+          }
+        } catch {
+          this.emergencyContacts = initialEmergencyContacts;
+        }
+      } else {
+        this.emergencyContacts = initialEmergencyContacts;
+      }
 
       const rules = localStorage.getItem(STORAGE_KEYS.RULES);
       if (rules) this.healthAlertRules = JSON.parse(rules);
@@ -897,28 +912,29 @@ class LifeSphereStorageService {
   }
 
   private saveToStorage(): void {
-    if (typeof window === 'undefined') return;
-    try {
-      localStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(this.user));
-      localStorage.setItem(STORAGE_KEYS.ROLE, this.currentRole);
-      localStorage.setItem(STORAGE_KEYS.CONSENT, JSON.stringify(this.consent));
-      localStorage.setItem(STORAGE_KEYS.DEVICES, JSON.stringify(this.devices));
-      localStorage.setItem(STORAGE_KEYS.MEASUREMENTS, JSON.stringify(this.measurements.slice(0, 100)));
-      localStorage.setItem(STORAGE_KEYS.SNAPSHOTS, JSON.stringify(this.snapshots));
-      localStorage.setItem(STORAGE_KEYS.RECORDS, JSON.stringify(this.records));
-      localStorage.setItem(STORAGE_KEYS.MEDICATIONS, JSON.stringify(this.medications));
-      localStorage.setItem(STORAGE_KEYS.ENVIRONMENT, JSON.stringify(this.environment));
-      localStorage.setItem(STORAGE_KEYS.INSIGHTS, JSON.stringify(this.insights));
-      localStorage.setItem(STORAGE_KEYS.CHECKUPS, JSON.stringify(this.checkups));
-      localStorage.setItem(STORAGE_KEYS.PLAN, JSON.stringify(this.plan));
-      localStorage.setItem(STORAGE_KEYS.ALERTS, JSON.stringify(this.alerts));
-      localStorage.setItem(STORAGE_KEYS.AUDIT_LOGS, JSON.stringify(this.auditLogs));
-      localStorage.setItem(STORAGE_KEYS.CONTACTS, JSON.stringify(this.emergencyContacts));
-      localStorage.setItem(STORAGE_KEYS.RULES, JSON.stringify(this.healthAlertRules));
-      localStorage.setItem(STORAGE_KEYS.LAST_SYNC, this.lastSync);
-      localStorage.setItem(STORAGE_KEYS.IS_OFFLINE, String(this.isOffline));
-    } catch (err) {
-      console.warn('Could not persist to localStorage', err);
+    if (typeof window !== 'undefined') {
+      try {
+        localStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(this.user));
+        localStorage.setItem(STORAGE_KEYS.ROLE, this.currentRole);
+        localStorage.setItem(STORAGE_KEYS.CONSENT, JSON.stringify(this.consent));
+        localStorage.setItem(STORAGE_KEYS.DEVICES, JSON.stringify(this.devices));
+        localStorage.setItem(STORAGE_KEYS.MEASUREMENTS, JSON.stringify(this.measurements.slice(0, 100)));
+        localStorage.setItem(STORAGE_KEYS.SNAPSHOTS, JSON.stringify(this.snapshots));
+        localStorage.setItem(STORAGE_KEYS.RECORDS, JSON.stringify(this.records));
+        localStorage.setItem(STORAGE_KEYS.MEDICATIONS, JSON.stringify(this.medications));
+        localStorage.setItem(STORAGE_KEYS.ENVIRONMENT, JSON.stringify(this.environment));
+        localStorage.setItem(STORAGE_KEYS.INSIGHTS, JSON.stringify(this.insights));
+        localStorage.setItem(STORAGE_KEYS.CHECKUPS, JSON.stringify(this.checkups));
+        localStorage.setItem(STORAGE_KEYS.PLAN, JSON.stringify(this.plan));
+        localStorage.setItem(STORAGE_KEYS.ALERTS, JSON.stringify(this.alerts));
+        localStorage.setItem(STORAGE_KEYS.AUDIT_LOGS, JSON.stringify(this.auditLogs));
+        localStorage.setItem(STORAGE_KEYS.CONTACTS, JSON.stringify(this.emergencyContacts));
+        localStorage.setItem(STORAGE_KEYS.RULES, JSON.stringify(this.healthAlertRules));
+        localStorage.setItem(STORAGE_KEYS.LAST_SYNC, this.lastSync);
+        localStorage.setItem(STORAGE_KEYS.IS_OFFLINE, String(this.isOffline));
+      } catch (err) {
+        console.warn('Could not persist to localStorage', err);
+      }
     }
     this.notify();
   }
@@ -1392,6 +1408,12 @@ class LifeSphereStorageService {
 
   public getEmergencyContacts(): EmergencyContact[] {
     return this.emergencyContacts;
+  }
+
+  public setEmergencyContacts(contacts: EmergencyContact[]): void {
+    this.emergencyContacts = contacts;
+    this.logAction('CONTACTS_UPDATED', 'emergency_contacts', this.user.uid, 'Updated emergency contacts list');
+    this.saveToStorage();
   }
 
   public addEmergencyContact(contact: Omit<EmergencyContact, 'id' | 'userId'>): void {
