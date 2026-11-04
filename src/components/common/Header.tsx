@@ -121,12 +121,6 @@ export const Header: React.FC<HeaderProps> = ({
               </button>
             </div>
 
-            {/* Emergency Watchdog Active Indicator */}
-            <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-rose-950/50 border border-rose-500/50 text-[11px] text-rose-300 font-mono shadow-sm animate-in fade-in" title="Emergency SMS Watchdog is actively monitoring health telemetry">
-              <span className="w-2 h-2 rounded-full bg-rose-500 animate-ping shrink-0" />
-              <span className="font-bold tracking-wider uppercase text-[9px]">Emergency Active</span>
-            </div>
-
             {/* Notification Bell */}
             <button
               onClick={onOpenNotifications}

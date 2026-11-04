@@ -15,6 +15,8 @@ export interface AutomatedSmsConfig {
   emergencyPhoneNumbers: string[];
   autoPlaySiren: boolean;
   autoEscalateToAmbulance: boolean;
+  emergencySound: 'siren' | 'alarm' | 'beacon' | 'pulse';
+  bypassDnd: boolean;
 }
 
 export interface DispatchedSmsLog {
@@ -58,6 +60,8 @@ export class AutomatedSmsService {
     emergencyPhoneNumbers: ['8610346459'],
     autoPlaySiren: true,
     autoEscalateToAmbulance: true,
+    emergencySound: 'siren',
+    bypassDnd: true,
   };
 
   private elevatedStartTime: number | null = null;
@@ -66,11 +70,27 @@ export class AutomatedSmsService {
   private simulatedHrOverride: number | null = null;
   private simulatedElapsedOffsetSec: number = 0;
   private dispatchedLogs: DispatchedSmsLog[] = [];
+  private cachedLocation: string = 'Lat 11.6643° N, Lon 78.1460° E (Salem District)';
 
   constructor() {
     this.loadConfig();
     this.loadLogs();
     this.startMonitoring();
+    this.updateLiveLocation();
+  }
+
+  private updateLiveLocation(): void {
+    if (typeof window !== 'undefined' && navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          this.cachedLocation = `Lat ${pos.coords.latitude.toFixed(4)}° N, Lon ${pos.coords.longitude.toFixed(4)}° E (Live GPS Geolocation Match from sending device)`;
+        },
+        (error) => {
+          console.warn('[AutomatedSmsService] Geolocation access notice:', error.message);
+        },
+        { timeout: 4000, maximumAge: 60000, enableHighAccuracy: true }
+      );
+    }
   }
 
   private loadConfig(): void {
@@ -374,9 +394,12 @@ export class AutomatedSmsService {
       recipientNames.push(`Emergency Contact (${fallback})`);
     }
 
-    // Compose explicit, compliant emergency SMS message body
+    // Use live location where SMS is sent from
+    const locationStr = this.cachedLocation;
+
+    // Compose explicit, compliant emergency SMS message body with live sending location
     const smsMessage =
-      `🚨 [LIFESPHERE EMERGENCY ALERT] Sustained high heart rate detected: Patient's heart rate has remained at ${hr} BPM (exceeding safety threshold of ${this.config.heartRateThreshold} BPM) for more than ${minutes} minutes continuously. Immediate medical check-in or intervention required. Coordinates: Lat 11.6643° N, Lon 78.1460° E (Salem District). Automated watchdog escalation initiated.`;
+      `🚨 [LIFESPHERE EMERGENCY ALERT] Sustained high heart rate detected: Patient's health telemetry shows ${hr} BPM (exceeding safety threshold of ${this.config.heartRateThreshold} BPM) for over ${minutes} min continuously. Immediate medical check-in required. Location (Sender Device GPS): ${locationStr}. Automated watchdog escalation initiated.`;
 
     const logRecord: DispatchedSmsLog = {
       id: `sms_log_${Date.now()}_${Math.random().toString(36).substr(2, 6)}`,
@@ -394,7 +417,7 @@ export class AutomatedSmsService {
     this.dispatchedLogs.unshift(logRecord);
     this.saveLogs();
 
-    // Trigger real carrier network dispatch for each recipient automatically in real-time (NO PRE-LOADED MESSAGE REQUIRED)
+    // Trigger real carrier network dispatch for each recipient automatically in real-time
     if (typeof window !== 'undefined') {
       recipientNumbers.forEach((phoneNumber) => {
         fetch('/api/sms/send-alert', {
@@ -431,10 +454,10 @@ export class AutomatedSmsService {
 
     // Play siren sound if enabled
     if (this.config.autoPlaySiren) {
-      playEmergencySirenChime();
+      playEmergencySirenChime(this.config.emergencySound);
     }
 
-    // Execute emergency escalation in storage (creates system alert, logs audit entry, triggers notification)
+    // Execute emergency escalation in storage
     executeEmergencyEscalation(reason);
 
     // Dispatch custom browser event for UI components
@@ -468,8 +491,9 @@ export class AutomatedSmsService {
   }> {
     const hr = testHR || (this.config.heartRateThreshold + 15);
     const minutes = this.config.durationMinutes;
+    const locationStr = this.cachedLocation;
     const smsMessage =
-      `🚨 [LIFESPHERE EMERGENCY ALERT] Sustained high heart rate detected: Patient's heart rate has remained at ${hr} BPM (exceeding safety threshold of ${this.config.heartRateThreshold} BPM) for more than ${minutes} minutes continuously. Immediate medical check-in or intervention required. Location: Salem, Tamil Nadu (Lat 11.6643° N, Lon 78.1460° E). Automated telecom watchdog escalation initiated.`;
+      `🚨 [LIFESPHERE EMERGENCY ALERT] Sustained high heart rate detected: Patient's health telemetry shows ${hr} BPM (exceeding safety threshold of ${this.config.heartRateThreshold} BPM) for over ${minutes} min continuously. Immediate medical check-in required. Location (Sender Device GPS): ${locationStr}. Automated telecom watchdog escalation initiated.`;
 
     let serverResponse: any = null;
     try {

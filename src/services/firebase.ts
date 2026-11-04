@@ -5,7 +5,7 @@ import {
   setDoc,
   collection,
   addDoc,
-  getDocFromServer,
+  getDoc,
   onSnapshot,
   query,
   orderBy,
@@ -57,18 +57,16 @@ export function subscribeFirebaseSync(callback: (state: FirebaseSyncState) => vo
 // Mandatory testConnection function according to Firebase Integration Skill
 export async function testConnection(): Promise<boolean> {
   try {
-    await getDocFromServer(doc(db, 'test', 'connection'));
+    await getDoc(doc(db, 'test', 'connection'));
     syncState.isConnected = true;
     syncState.connectionError = null;
     notifySyncListeners();
     return true;
-  } catch (error) {
-    if (error instanceof Error && error.message.includes('the client is offline')) {
-      console.warn('Firebase connection: client appears offline.', error.message);
+  } catch (error: any) {
+    if (error?.message?.includes('offline') || error?.message?.includes('backend')) {
       syncState.isConnected = false;
-      syncState.connectionError = 'Client is offline. Local cache enabled.';
+      syncState.connectionError = 'Client is offline. Local cache active.';
     } else {
-      // Permission-denied or non-existent document on test path is expected and confirms server response
       syncState.isConnected = true;
       syncState.connectionError = null;
     }

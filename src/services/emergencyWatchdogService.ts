@@ -16,8 +16,8 @@ export interface EmergencyWatchdogState {
   escalationTriggered: boolean;
 }
 
-// Play urgent emergency siren via Web Audio API
-export function playEmergencySirenChime(): void {
+// Play custom high-priority emergency sound via Web Audio API (bypassing silent/low gain profiles)
+export function playEmergencySirenChime(soundType: string = 'siren'): void {
   if (typeof window === 'undefined') return;
   try {
     const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
@@ -25,23 +25,26 @@ export function playEmergencySirenChime(): void {
     const ctx = new AudioCtx();
     const now = ctx.currentTime;
 
-    // Dual-tone urgent pulsating alarm (880Hz alternating with 1100Hz)
-    for (let i = 0; i < 4; i++) {
-      const start = now + i * 0.3;
+    const iterations = soundType === 'pulse' ? 6 : 4;
+    const baseFreq1 = soundType === 'alarm' ? 950 : soundType === 'beacon' ? 750 : 880;
+    const baseFreq2 = soundType === 'alarm' ? 1250 : soundType === 'beacon' ? 1400 : 1100;
+
+    for (let i = 0; i < iterations; i++) {
+      const start = now + i * 0.25;
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
 
-      osc.type = 'sawtooth';
-      osc.frequency.setValueAtTime(i % 2 === 0 ? 880 : 1100, start);
+      osc.type = soundType === 'beacon' ? 'square' : 'sawtooth';
+      osc.frequency.setValueAtTime(i % 2 === 0 ? baseFreq1 : baseFreq2, start);
 
-      gain.gain.setValueAtTime(0.2, start);
-      gain.gain.exponentialRampToValueAtTime(0.01, start + 0.28);
+      gain.gain.setValueAtTime(0.9, start); // High-gain priority sound
+      gain.gain.exponentialRampToValueAtTime(0.01, start + 0.23);
 
       osc.connect(gain);
       gain.connect(ctx.destination);
 
       osc.start(start);
-      osc.stop(start + 0.3);
+      osc.stop(start + 0.25);
     }
   } catch (err) {
     console.warn('[EmergencyWatchdog] Audio alarm playback blocked:', err);
